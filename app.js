@@ -215,7 +215,7 @@ function showOrder(o) {
   const q = new URLSearchParams(location.search);
   const o = q.get('order');
   if (o !== 'complete' && o !== 'cancelled') return;
-  if (o === 'cancelled') { history.replaceState(null, '', location.pathname); toast('Checkout was cancelled. Your bag is unchanged.'); return; }
+  if (o === 'cancelled') { history.replaceState(null, '', location.pathname); toast('Checkout was cancelled. Your bag is unchanged 🥰'); return; }
   // The bag is emptied once per order, so reloading this page later does not empty a new bag.
   const sid = q.get('session_id') || '';
   let seen = ''; try { seen = localStorage.getItem('wbc-order') || ''; } catch (e) {}
