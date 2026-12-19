@@ -153,12 +153,57 @@ $('#sort').addEventListener('change', e => { state.sort = e.target.value; render
 $('#pv').addEventListener('close', () => { if (location.hash.startsWith('#wig-')) history.replaceState(null, '', '#shop'); });
 function route() { const h = location.hash.slice(1); if (h.startsWith('wig-') && byId[h.slice(4)]) openProduct(h.slice(4), false); }
 addEventListener('hashchange', route); route();
+/* order confirmation */
+function showOrder(o) {
+  const el = $('#order');
+  const email = o && o.email ? `<b>${esc(o.email)}</b>` : '';
+  const first = o && o.name ? o.name.trim().split(/\s+/)[0] : '';
+  $('#orderTitle').textContent = first ? `Thank you, ${first}.` : 'Thank you.';
+  $('#orderStatus').textContent = !o ? 'Your order has been received.' : o.paid ? 'Your order is confirmed.' : 'Your order has been received. Your payment is still processing.';
+  if (o) {
+    const placed = new Date(o.placed * 1000).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    $('#orderMeta').innerHTML = `<div><dt>Order number</dt><dd>${esc(o.ref)}</dd></div><div><dt>Placed</dt><dd>${esc(placed)}</dd></div><div><dt>${o.paid ? 'Total paid' : 'Total'}</dt><dd>${money(o.total / 100)}</dd></div>`;
+    $('#orderMeta').hidden = false;
+  }
+  const bought = o ? o.items.map(i => byId[i.id]).filter(Boolean).slice(0, 3) : [];
+  const shown = bought.length ? bought : [byO[26]];
+  const pics = $('#orderPics');
+  pics.querySelectorAll('.arch').forEach(a => a.remove());
+  pics.classList.toggle('n1', shown.length === 1);
+  pics.insertAdjacentHTML('beforeend', shown.map(p => `<span class="arch"><span class="ph"><img src="${p.im[0]}" alt="${esc(p.n)}" width="820" height="820"></span></span>`).join(''));
+  const receipt = !o ? 'A receipt is emailed to the address entered at checkout.'
+    : !o.live ? 'This is a test order, so no receipt email is sent.'
+    : o.paid ? `A receipt has been emailed to ${email || 'the address entered at checkout'}.`
+    : `A receipt is emailed to ${email || 'the address entered at checkout'} once your payment clears.`;
+  $('#orderSteps').innerHTML = `
+    <li><h3>Receipt</h3><p>${receipt}</p></li>
+    <li><h3>Shipping and tracking</h3><p>Your order ships by Standard shipping. We email your tracking number${email ? ' to ' + email : ''} when it ships.</p></li>
+    <li><h3>Delivery</h3><p>Your order is delivered to the shipping address ${o && o.address ? 'shown on this page' : 'entered at checkout'}.</p></li>`;
+  const sum = $('#orderSum');
+  if (o) {
+    const a = o.address;
+    sum.innerHTML = `<h2 id="orderSumTitle">Order summary</h2>
+      <ul class="olines">${o.items.map(i => { const p = byId[i.id]; return `<li>${p ? `<img src="${p.im[0]}" alt="">` : '<span></span>'}<span><b>${esc(i.name)}</b><small>${p ? esc(p.hair) + ', ' : ''}quantity ${i.qty}</small></span><span class="lp">${money(i.amount / 100)}</span></li>`; }).join('')}</ul>
+      <dl class="otot"><dt>Subtotal</dt><dd>${money(o.subtotal / 100)}</dd><dt>Standard shipping</dt><dd>${money(o.shipping / 100)}</dd>${o.tax ? `<dt>Tax</dt><dd>${money(o.tax / 100)}</dd>` : ''}<dt class="sum">${o.paid ? 'Total paid' : 'Total'}</dt><dd class="sum">${money(o.total / 100)}</dd></dl>
+      <div class="oship">${a ? `<div><h3>Shipping to</h3><p>${[o.name, a.line1, a.line2, [a.city, a.state].filter(Boolean).join(', ') + (a.postal ? ' ' + a.postal : '')].filter(Boolean).map(esc).join('<br>')}</p></div>` : ''}${o.email ? `<div><h3>Contact email</h3><p>${esc(o.email)}</p></div>` : ''}</div>`;
+  }
+  sum.hidden = !o;
+  // The store's sections are hidden here, so in-page links load the store instead.
+  document.querySelectorAll('.top a[href^="#"], .foot a[href^="#"]').forEach(l => { l.setAttribute('href', './' + l.getAttribute('href')); });
+  document.title = 'Order confirmed | Wigs By Carly';
+  document.body.classList.add('ordered'); el.hidden = false; scrollTo(0, 0);
+}
 (() => {
   const q = new URLSearchParams(location.search);
   const o = q.get('order');
   if (o !== 'complete' && o !== 'cancelled') return;
-  history.replaceState(null, '', location.pathname);
-  if (o === 'cancelled') { toast('Checkout was cancelled. Your bag is unchanged.'); return; }
-  bag = {}; saveBag(); renderBag();
-  const d = $('#thanks'); if (d) d.showModal(); else toast('Thank you. Your order has been received.');
+  if (o === 'cancelled') { history.replaceState(null, '', location.pathname); toast('Checkout was cancelled. Your bag is unchanged.'); return; }
+  // The bag is emptied once per order, so reloading this page later does not empty a new bag.
+  const sid = q.get('session_id') || '';
+  let seen = ''; try { seen = localStorage.getItem('wbc-order') || ''; } catch (e) {}
+  if (!sid || seen !== sid) { bag = {}; saveBag(); renderBag(); try { localStorage.setItem('wbc-order', sid); } catch (e) {} }
+  if (!$('#order')) { history.replaceState(null, '', location.pathname); toast('Thank you. Your order has been received.'); return; }
+  if (!sid) { history.replaceState(null, '', location.pathname); showOrder(null); return; }
+  document.body.classList.add('ordered'); $('#order').hidden = false;
+  fetch('api/order?session_id=' + encodeURIComponent(sid)).then(r => r.ok ? r.json() : null).then(d => showOrder(d && Array.isArray(d.items) ? d : null)).catch(() => showOrder(null));
 })();
