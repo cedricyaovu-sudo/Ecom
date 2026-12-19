@@ -68,7 +68,7 @@ function openProduct(id, push = true) {
         <span class="qty"><button type="button" data-q="-1" aria-label="Decrease quantity">−</button><output id="pvQty" aria-live="polite">1</output><button type="button" data-q="1" aria-label="Increase quantity">+</button></span>
         <button class="btn" type="button" id="pvAdd">Add to bag</button>
       </div>
-      <p class="bnpl"${shop.bnpl ? '' : ' hidden'}>${BNPL_TEXT}</p>
+      <p class="bnpl"${bnplText() ? '' : ' hidden'}>${bnplText()}</p>
       <p class="more">For lace sizes, density and length, see the <a href="#lace-guide" data-close>lace guide</a>.</p>
     </div>`;
   const body = $('#pvBody');
@@ -98,10 +98,15 @@ function renderBag() {
   $('#checkout').disabled = !ids.length; $('#checkout').style.opacity = ids.length ? 1 : .45;
   if (!ids.length) $('#coNote').hidden = true;
 }
-let shop = { configured: false, bnpl: false };
-const BNPL_TEXT = 'Pay over time at checkout with providers such as Klarna and Afterpay, subject to approval.';
-function showBnpl() { document.querySelectorAll('.bnpl').forEach(e => { e.textContent = BNPL_TEXT; e.hidden = !shop.bnpl; }); }
-fetch('api/checkout').then(r => r.ok ? r.json() : null).then(d => { if (d) { shop = d; showBnpl(); } }).catch(() => {});
+let shop = { configured: false, bnpl: [] };
+const PAY_LATER = { affirm: 'Affirm', klarna: 'Klarna', afterpay_clearpay: 'Afterpay', zip: 'Zip' };
+function bnplText() {
+  const n = shop.bnpl.map(m => PAY_LATER[m]).filter(Boolean);
+  if (!n.length) return '';
+  return `Pay over time with ${n.length > 1 ? n.slice(0, -1).join(', ') + ' or ' + n[n.length - 1] : n[0]} at checkout, subject to approval.`;
+}
+function showBnpl() { const t = bnplText(); document.querySelectorAll('.bnpl').forEach(e => { e.textContent = t; e.hidden = !t; }); }
+fetch('api/checkout').then(r => r.ok ? r.json() : null).then(d => { if (d) { shop = { configured: !!d.configured, bnpl: Array.isArray(d.bnpl) ? d.bnpl : [] }; showBnpl(); } }).catch(() => {});
 async function startCheckout() {
   const btn = $('#checkout'), note = $('#coNote');
   const items = Object.keys(bag).map(id => ({ id, qty: bag[id] }));
@@ -145,10 +150,10 @@ function route() { const h = location.hash.slice(1); if (h.startsWith('wig-') &&
 addEventListener('hashchange', route); route();
 (() => {
   const q = new URLSearchParams(location.search);
-  if (q.get('order') !== 'complete') return;
+  const o = q.get('order');
+  if (o !== 'complete' && o !== 'cancelled') return;
   history.replaceState(null, '', location.pathname);
-  const st = q.get('status');
-  if (st && st !== 'success') { toast('Payment was not completed. Your bag is unchanged.'); return; }
+  if (o === 'cancelled') { toast('Checkout was cancelled. Your bag is unchanged.'); return; }
   bag = {}; saveBag(); renderBag();
   const d = $('#thanks'); if (d) d.showModal(); else toast('Thank you. Your order has been received.');
 })();
