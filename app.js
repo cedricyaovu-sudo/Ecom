@@ -102,7 +102,7 @@ function renderBag() {
 let shop = { configured: false, bnpl: [] };
 const SHIPPING = 8.99;
 // Name, minimum and maximum order total for each pay-later method, so a method is only mentioned where checkout will offer it.
-const PAY_LATER = { affirm: ['Affirm', 50, 30000], klarna: ['Klarna', 0, Infinity], afterpay_clearpay: ['Afterpay', 1, 4000], zip: ['Zip', 35, 1500] };
+const PAY_LATER = { affirm: ['Affirm', 50, 30000], klarna: ['Klarna', 0, Infinity], afterpay_clearpay: ['Afterpay', 1, 4000] };
 function bnplText(amount) {
   const n = shop.bnpl.map(m => PAY_LATER[m]).filter(x => x && amount >= x[1] && amount <= x[2]).map(x => x[0]);
   if (!n.length) return '';
