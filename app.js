@@ -46,7 +46,7 @@ function renderGrid() {
         <span class="pic"><img src="${p.im[0]}" alt="${esc(p.n)}" loading="lazy" width="820" height="820">${p.im[1] ? `<img src="${p.im[1]}" alt="" loading="lazy" width="820" height="820">` : ''}</span>
         <span class="info"><span class="nm">${esc(p.n)}</span><span class="hr">${esc(p.hair)}</span><span class="pills">${pills(p)}</span></span>
       </button>
-      <div class="buy"><span class="price">${money(p.p)}</span><button class="add" type="button" data-add="${p.id}" aria-label="Add ${esc(p.n)} to bag">Add to bag</button></div>
+      <div class="buy"><span class="price">${money(p.p)}</span><span class="p4${bnplText(p.p + SHIPPING) ? ' ok' : ''}" data-total="${p.p + SHIPPING}">Pay in 4 🥰</span><button class="add" type="button" data-add="${p.id}" aria-label="Add ${esc(p.n)} to bag">Add to bag</button></div>
     </article>`).join('') : `<div class="empty">No wigs match the selected filters.<br><button class="btn ghost" type="button" id="clearF">Clear filters</button></div>`;
 }
 
@@ -110,7 +110,10 @@ function bnplText(amount) {
 }
 function bagTotal() { return Object.keys(bag).reduce((s, id) => s + byId[id].p * bag[id], 0) + SHIPPING; }
 function showBnpl() { const t = Object.keys(bag).length ? bnplText(bagTotal()) : ''; document.querySelectorAll('#bag .bnpl').forEach(e => { e.textContent = t; e.hidden = !t; });
-  document.querySelectorAll('.bnpl[data-amount]').forEach(e => { const v = bnplText(+e.dataset.amount); e.textContent = v; e.hidden = !v; }); }
+  document.querySelectorAll('.bnpl[data-amount]').forEach(e => { const v = bnplText(+e.dataset.amount); e.textContent = v; e.hidden = !v; });
+  // "Pay in 4" on the cards appears only when checkout offers a pay-later method for that total.
+  document.querySelectorAll('.p4').forEach(e => e.classList.toggle('ok', !!bnplText(+e.dataset.total)));
+  document.body.classList.toggle('p4on', shop.bnpl.length > 0); }
 fetch('api/checkout').then(r => r.ok ? r.json() : null).then(d => { if (d) { shop = { configured: !!d.configured, bnpl: Array.isArray(d.bnpl) ? d.bnpl : [] }; showBnpl(); } }).catch(() => {});
 async function startCheckout() {
   const btn = $('#checkout'), note = $('#coNote');
@@ -154,6 +157,11 @@ $('#pv').addEventListener('close', () => { if (location.hash.startsWith('#wig-')
 function route() { const h = location.hash.slice(1); if (h.startsWith('wig-') && byId[h.slice(4)]) openProduct(h.slice(4), false); }
 addEventListener('hashchange', route); route();
 /* order confirmation */
+// Shipping and delivery take 7 to 10 days from the order date.
+function eta(placed) {
+  const day = n => new Date((placed + n * 86400) * 1000), md = d => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+  return `${md(day(7))} to ${md(day(10))}, ${day(10).getFullYear()}`;
+}
 function showOrder(o) {
   const el = $('#order');
   const email = o && o.email ? `<b>${esc(o.email)}</b>` : '';
@@ -171,21 +179,19 @@ function showOrder(o) {
   pics.querySelectorAll('.arch').forEach(a => a.remove());
   pics.classList.toggle('n1', shown.length === 1);
   pics.insertAdjacentHTML('beforeend', shown.map(p => `<span class="arch"><span class="ph"><img src="${p.im[0]}" alt="${esc(p.n)}" width="820" height="820"></span></span>`).join(''));
-  const receipt = !o ? 'A receipt is emailed to the address entered at checkout.'
-    : !o.live ? 'This is a test order, so no receipt email is sent.'
-    : o.paid ? `A receipt has been emailed to ${email || 'the address entered at checkout'}.`
-    : `A receipt is emailed to ${email || 'the address entered at checkout'} once your payment clears.`;
+  const first1 = o ? `<li><h3>Keep your order number</h3><p>Your order number is <b>${esc(o.ref)}</b>. No confirmation email is sent, so save a screenshot of this page for your records.</p></li>`
+    : '<li><h3>Order received</h3><p>Your order is being prepared for shipping.</p></li>';
   $('#orderSteps').innerHTML = `
-    <li><h3>Receipt</h3><p>${receipt}</p></li>
+    ${first1}
     <li><h3>Shipping and tracking</h3><p>Your order ships by Standard shipping. We email your tracking number${email ? ' to ' + email : ''} when it ships.</p></li>
-    <li><h3>Delivery</h3><p>Your order is delivered to the shipping address ${o && o.address ? 'shown on this page' : 'entered at checkout'}.</p></li>`;
+    <li><h3>Delivery</h3><p>Shipping and delivery take 7 to 10 days. Your order is delivered to the shipping address ${o && o.address ? 'shown on this page' : 'entered at checkout'}.</p></li>`;
   const sum = $('#orderSum');
   if (o) {
     const a = o.address;
     sum.innerHTML = `<h2 id="orderSumTitle">Order summary</h2>
       <ul class="olines">${o.items.map(i => { const p = byId[i.id]; return `<li>${p ? `<img src="${p.im[0]}" alt="">` : '<span></span>'}<span><b>${esc(i.name)}</b><small>${p ? esc(p.hair) + ', ' : ''}quantity ${i.qty}</small></span><span class="lp">${money(i.amount / 100)}</span></li>`; }).join('')}</ul>
       <dl class="otot"><dt>Subtotal</dt><dd>${money(o.subtotal / 100)}</dd><dt>Standard shipping</dt><dd>${money(o.shipping / 100)}</dd>${o.tax ? `<dt>Tax</dt><dd>${money(o.tax / 100)}</dd>` : ''}<dt class="sum">${o.paid ? 'Total paid' : 'Total'}</dt><dd class="sum">${money(o.total / 100)}</dd></dl>
-      <div class="oship">${a ? `<div><h3>Shipping to</h3><p>${[o.name, a.line1, a.line2, [a.city, a.state].filter(Boolean).join(', ') + (a.postal ? ' ' + a.postal : '')].filter(Boolean).map(esc).join('<br>')}</p></div>` : ''}${o.email ? `<div><h3>Contact email</h3><p>${esc(o.email)}</p></div>` : ''}</div>`;
+      <div class="oship">${a ? `<div><h3>Shipping to</h3><p>${[o.name, a.line1, a.line2, [a.city, a.state].filter(Boolean).join(', ') + (a.postal ? ' ' + a.postal : '')].filter(Boolean).map(esc).join('<br>')}</p></div>` : ''}${o.email ? `<div><h3>Contact email</h3><p>${esc(o.email)}</p></div>` : ''}<div><h3>Estimated delivery</h3><p>${esc(eta(o.placed))}</p></div></div>`;
   }
   sum.hidden = !o;
   // The store's sections are hidden here, so in-page links load the store instead.
