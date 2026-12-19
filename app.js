@@ -68,7 +68,7 @@ function openProduct(id, push = true) {
         <span class="qty"><button type="button" data-q="-1" aria-label="Decrease quantity">−</button><output id="pvQty" aria-live="polite">1</output><button type="button" data-q="1" aria-label="Increase quantity">+</button></span>
         <button class="btn" type="button" id="pvAdd">Add to bag</button>
       </div>
-      <p class="bnpl"${bnplText(p.p + SHIPPING) ? '' : ' hidden'}>${bnplText(p.p + SHIPPING)}</p>
+      <p class="bnpl" data-amount="${p.p + SHIPPING}"${bnplText(p.p + SHIPPING) ? '' : ' hidden'}>${bnplText(p.p + SHIPPING)}</p>
       <p class="more">For lace sizes, density and length, see the <a href="#lace-guide" data-close>lace guide</a>.</p>
     </div>`;
   const body = $('#pvBody');
@@ -109,7 +109,8 @@ function bnplText(amount) {
   return `Pay over time with ${n.length > 1 ? n.slice(0, -1).join(', ') + ' or ' + n[n.length - 1] : n[0]} at checkout, subject to approval.`;
 }
 function bagTotal() { return Object.keys(bag).reduce((s, id) => s + byId[id].p * bag[id], 0) + SHIPPING; }
-function showBnpl() { const t = Object.keys(bag).length ? bnplText(bagTotal()) : ''; document.querySelectorAll('#bag .bnpl').forEach(e => { e.textContent = t; e.hidden = !t; }); }
+function showBnpl() { const t = Object.keys(bag).length ? bnplText(bagTotal()) : ''; document.querySelectorAll('#bag .bnpl').forEach(e => { e.textContent = t; e.hidden = !t; });
+  document.querySelectorAll('.bnpl[data-amount]').forEach(e => { const v = bnplText(+e.dataset.amount); e.textContent = v; e.hidden = !v; }); }
 fetch('api/checkout').then(r => r.ok ? r.json() : null).then(d => { if (d) { shop = { configured: !!d.configured, bnpl: Array.isArray(d.bnpl) ? d.bnpl : [] }; showBnpl(); } }).catch(() => {});
 async function startCheckout() {
   const btn = $('#checkout'), note = $('#coNote');
