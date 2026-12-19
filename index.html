@@ -442,6 +442,14 @@ dialog::backdrop{background:rgba(58,10,38,.62)}
 .qty output{min-width:30px;text-align:center;font-weight:900;font-variant-numeric:tabular-nums}
 .pinfo .more{margin-top:20px;font-size:14.5px}
 .pinfo .more a{font-weight:800}
+.paylogos{list-style:none;margin:22px 0 0;padding:28px 0 2px;border-top:4px dashed var(--blush);display:flex;flex-wrap:wrap;align-items:center;gap:14px clamp(24px,3vw,44px)}
+.paylogos[hidden]{display:none}
+.paylogos li{display:flex;align-items:center}
+.paylogos img{display:block;width:auto;height:30px}
+.paylogos .pl-affirm img{height:37px;margin-top:-13px}
+.paylogos .pl-afterpay_clearpay img{height:28px}
+@media (min-width:781px) and (max-width:920px){.paylogos{column-gap:20px}.paylogos img{height:26px}.paylogos .pl-affirm img{height:32px;margin-top:-11px}.paylogos .pl-afterpay_clearpay img{height:24px}}
+@media (max-width:780px){.paylogos{display:grid;grid-template-columns:repeat(3,minmax(0,150px));gap:10px;justify-items:center;margin-top:20px;padding-top:22px}.paylogos img{height:22px;max-width:100%}.paylogos .pl-affirm img{height:27px;margin-top:-9px}.paylogos .pl-afterpay_clearpay img{height:21px}}
 @media (max-width:780px){.pvin{grid-template-columns:1fr}#pv{width:100%;max-width:100%;max-height:100%;height:100%;border-radius:0;border:0}.gal .main{aspect-ratio:4/4.4}}
 #bag{margin:0 0 0 auto;height:100%;max-height:100%;width:min(440px,100%);background:var(--milk);border-left:3px solid var(--ink);display:none;flex-direction:column}
 #bag[open]{display:flex}

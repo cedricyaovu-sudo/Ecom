@@ -70,6 +70,7 @@ function openProduct(id, push = true) {
       </div>
       <p class="bnpl" data-amount="${p.p + SHIPPING}"${bnplText(p.p + SHIPPING) ? '' : ' hidden'}>${bnplText(p.p + SHIPPING)}</p>
       <p class="more">For lace sizes, density and length, see the <a href="#lace-guide" data-close>lace guide</a>.</p>
+      <ul class="paylogos" data-amount="${p.p + SHIPPING}" aria-label="Pay-later options at checkout"${payLogos(p.p + SHIPPING) ? '' : ' hidden'}>${payLogos(p.p + SHIPPING)}</ul>
     </div>`;
   const body = $('#pvBody');
   body.onclick = e => {
@@ -108,9 +109,20 @@ function bnplText(amount) {
   if (!n.length) return '';
   return `Pay over time with ${n.length > 1 ? n.slice(0, -1).join(', ') + ' or ' + n[n.length - 1] : n[0]} at checkout, subject to approval.`;
 }
+// Each lender's own hosted logo file, shown unaltered. Only the methods checkout offers for the total are listed.
+const PAY_LOGO = {
+  affirm: ['Affirm', 'https://cdn-assets.affirm.com/images/logo-01-primary.png', 429, 171],
+  klarna: ['Klarna', 'https://x.klarnacdn.net/payment-method/assets/badges/generic/klarna.svg', 1448, 609],
+  afterpay_clearpay: ['Afterpay', 'https://static.afterpaycdn.com/en-US/integration/logo/lockup/new-color-black-32.svg', 130, 32],
+};
+function payLogos(amount) {
+  return shop.bnpl.filter(m => PAY_LOGO[m] && PAY_LATER[m] && amount >= PAY_LATER[m][1] && amount <= PAY_LATER[m][2])
+    .map(m => `<li class="pl-${m}"><img src="${PAY_LOGO[m][1]}" alt="${PAY_LOGO[m][0]}" width="${PAY_LOGO[m][2]}" height="${PAY_LOGO[m][3]}" decoding="async"></li>`).join('');
+}
 function bagTotal() { return Object.keys(bag).reduce((s, id) => s + byId[id].p * bag[id], 0) + SHIPPING; }
 function showBnpl() { const t = Object.keys(bag).length ? bnplText(bagTotal()) : ''; document.querySelectorAll('#bag .bnpl').forEach(e => { e.textContent = t; e.hidden = !t; });
   document.querySelectorAll('.bnpl[data-amount]').forEach(e => { const v = bnplText(+e.dataset.amount); e.textContent = v; e.hidden = !v; });
+  document.querySelectorAll('.paylogos').forEach(e => { const h = payLogos(+e.dataset.amount); if (e.innerHTML !== h) e.innerHTML = h; e.hidden = !h; });
   // "Pay in 4" on the cards appears only when checkout offers a pay-later method for that total.
   document.querySelectorAll('.p4').forEach(e => e.classList.toggle('ok', !!bnplText(+e.dataset.total)));
   document.body.classList.toggle('p4on', shop.bnpl.length > 0); }
