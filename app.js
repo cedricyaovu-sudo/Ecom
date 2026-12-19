@@ -101,7 +101,7 @@ let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
 function addToBag(id, q = 1) { bag[id] = Math.min(9, (bag[id] || 0) + q); saveBag(); renderBag(); toast('Added to bag'); }
 
-$('#arches').innerHTML = [26, 38, 36].map(o => { const p = byO[o]; return `<button class="arch" type="button" data-open="${p.id}" aria-label="${esc(p.n)}, ${money(p.p)}. View details"><span class="ph"><img src="${p.im[0]}" alt="${esc(p.n)}" width="820" height="820"></span></button>`; }).join('');
+$('#arches').insertAdjacentHTML('afterbegin', [[26, 'Brown body wave'], [38, 'Ginger body wave'], [36, 'Layered pixie']].map(([o, t]) => { const p = byO[o]; return `<button class="arch" type="button" data-open="${p.id}" aria-label="${esc(p.n)}, ${money(p.p)}. View details"><span class="ph"><img src="${p.im[0]}" alt="${esc(p.n)}" width="820" height="820"></span><span class="tagl">${t}</span></button>`; }).join(''));
 $('#texrow').innerHTML = [['Straight', 0], ['Body wave', 1], ['Deep wave', 16], ['Curly', 18], ['Kinky straight', 15]].map(([t, o]) => `<button class="texbtn" type="button" data-tex="${t}"><span class="ring"><img src="${byO[o].im[0]}" alt="" loading="lazy"></span>${t}</button>`).join('');
 
 chips($('#fStyle'), STYLES, 'st'); chips($('#fTex'), TEXES, 'tex'); chips($('#fCol'), COLORS, 'col');
