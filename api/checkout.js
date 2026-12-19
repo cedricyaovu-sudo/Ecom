@@ -72,6 +72,10 @@ module.exports = async (req, res) => {
   p.set('shipping_options[0][shipping_rate_data][display_name]', 'Standard shipping');
   p.set('shipping_options[0][shipping_rate_data][fixed_amount][amount]', String(SHIPPING_CENTS));
   p.set('shipping_options[0][shipping_rate_data][fixed_amount][currency]', 'usd');
+  p.set('shipping_options[0][shipping_rate_data][delivery_estimate][minimum][unit]', 'day');
+  p.set('shipping_options[0][shipping_rate_data][delivery_estimate][minimum][value]', '7');
+  p.set('shipping_options[0][shipping_rate_data][delivery_estimate][maximum][unit]', 'day');
+  p.set('shipping_options[0][shipping_rate_data][delivery_estimate][maximum][value]', '10');
   // Tax is not collected. Set STRIPE_TAX=on (with Stripe Tax set up in the Dashboard) to have Stripe add it.
   if (process.env.STRIPE_TAX === 'on') p.set('automatic_tax[enabled]', 'true');
 
