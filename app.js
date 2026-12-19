@@ -171,6 +171,16 @@ $('#pv').addEventListener('close', () => { if (location.hash.startsWith('#wig-')
 function route() { const h = location.hash.slice(1); if (h.startsWith('wig-') && byId[h.slice(4)]) openProduct(h.slice(4), false); }
 addEventListener('hashchange', route); route();
 /* order confirmation */
+// The row of kisses under the delivery card: as many as fit the column, spread edge to edge.
+function fillKisses() {
+  const k = $('.okiss'); if (!k || !k.offsetParent) return;
+  k.innerHTML = '<span>💋</span>';
+  const one = k.firstChild.getBoundingClientRect().width, gap = one * 0.16;
+  const n = Math.max(1, Math.floor((k.clientWidth + gap) / (one + gap)));
+  k.innerHTML = '<span>💋</span>'.repeat(n);
+  k.classList.toggle('fill', n > 1);
+}
+addEventListener('resize', fillKisses);
 // Shipping and delivery take 7 to 10 days from the order date.
 function eta(placed) {
   const day = n => new Date((placed + n * 86400) * 1000), md = d => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
@@ -212,6 +222,7 @@ function showOrder(o) {
   document.querySelectorAll('.top a[href^="#"], .foot a[href^="#"]').forEach(l => { l.setAttribute('href', './' + l.getAttribute('href')); });
   document.title = 'Order confirmed | Wigs By Carly';
   document.body.classList.add('ordered'); el.hidden = false; scrollTo(0, 0);
+  fillKisses();
 }
 (() => {
   const q = new URLSearchParams(location.search);
