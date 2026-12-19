@@ -46,7 +46,7 @@ function renderGrid() {
         <span class="pic"><img src="${p.im[0]}" alt="${esc(p.n)}" loading="lazy" width="820" height="820">${p.im[1] ? `<img src="${p.im[1]}" alt="" loading="lazy" width="820" height="820">` : ''}</span>
         <span class="info"><span class="nm">${esc(p.n)}</span><span class="hr">${esc(p.hair)}</span><span class="pills">${pills(p)}</span></span>
       </button>
-      <div class="buy"><span class="price">${money(p.p)}</span><span class="p4${bnplText(p.p + SHIPPING) ? ' ok' : ''}" data-total="${p.p + SHIPPING}"><span>Pay</span> <span>in 4</span> <span aria-hidden="true">😊</span></span><button class="add" type="button" data-add="${p.id}" aria-label="Add ${esc(p.n)} to bag">Add to bag</button></div>
+      <div class="buy"><span class="price">${money(p.p)}</span><span class="p4${bnplText(p.p + SHIPPING) ? ' ok' : ''}" data-total="${p.p + SHIPPING}"><span>Pay</span> <span>in 4</span> <span aria-hidden="true">🤗</span></span><button class="add" type="button" data-add="${p.id}" aria-label="Add ${esc(p.n)} to bag">Add to bag</button></div>
     </article>`).join('') : `<div class="empty">No wigs match the selected filters.<br><button class="btn ghost" type="button" id="clearF">Clear filters</button></div>`;
 }
 
