@@ -1,4 +1,6 @@
 // Creates a Stripe Checkout Session for the bag. Prices come from the server-side catalog, never from the browser.
+// Settings (Vercel environment variables): STRIPE_SECRET_KEY (required); optional SITE_URL, STRIPE_BNPL,
+// STRIPE_SHIP_COUNTRIES, STRIPE_TAX=off, STRIPE_API_VERSION. A change to any of them needs a new deployment.
 const CATALOG = require('./_catalog.js');
 const STRIPE = 'https://api.stripe.com/v1';
 const PAY_LATER = ['affirm', 'klarna', 'afterpay_clearpay', 'zip'];
