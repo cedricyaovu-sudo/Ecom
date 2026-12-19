@@ -387,6 +387,10 @@ dialog::backdrop{background:rgba(58,10,38,.62)}
 .bagfoot .note{margin:12px 0 0;font-size:14px;font-weight:700;background:var(--butter);border:2.5px solid var(--ink);border-radius:14px;padding:9px 12px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,90px);background:var(--ink);color:var(--white);font-weight:800;padding:12px 20px;border-radius:999px;z-index:60;transition:transform .25s;box-shadow:0 5px 0 var(--hot);max-width:calc(100% - 32px);text-align:center}
 .toast.on{transform:translate(-50%,0)}
+.bnpl{margin:12px 0 0;font-size:13.5px;line-height:1.45;font-weight:700;color:#6b2a4d}
+#thanks{width:min(460px,calc(100% - 32px));border-radius:30px;border:3px solid var(--ink);background:var(--milk);padding:36px 30px 30px}
+#thanks h2{font-size:40px;color:var(--hot);-webkit-text-stroke:7px var(--white);paint-order:stroke fill;text-shadow:0 4px 0 var(--berry);padding:4px 50px 8px 3px}
+#thanks p{font-weight:700;margin:10px 0 22px}
 </style>
 <dialog id="pv" aria-labelledby="pvName">
   <button class="x" type="button" data-close aria-label="Close"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M3 3l12 12M15 3L3 15"/></svg></button>
@@ -400,7 +404,14 @@ dialog::backdrop{background:rgba(58,10,38,.62)}
     <div class="tot"><span>Subtotal</span><span class="price" id="subtotal">$0.00</span></div>
     <button class="btn" type="button" id="checkout">Check out</button>
     <p class="note" id="coNote" hidden>Checkout is not yet available. Your bag is saved on this device.</p>
+    <p class="bnpl" hidden></p>
   </div>
+</dialog>
+<dialog id="thanks" aria-labelledby="thanksTitle">
+  <button class="x" type="button" data-close aria-label="Close"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M3 3l12 12M15 3L3 15"/></svg></button>
+  <h2 id="thanksTitle">Thank you</h2>
+  <p>Your order has been received.</p>
+  <button class="btn" type="button" data-close>Continue shopping</button>
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

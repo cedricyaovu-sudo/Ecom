@@ -68,6 +68,7 @@ function openProduct(id, push = true) {
         <span class="qty"><button type="button" data-q="-1" aria-label="Decrease quantity">−</button><output id="pvQty" aria-live="polite">1</output><button type="button" data-q="1" aria-label="Increase quantity">+</button></span>
         <button class="btn" type="button" id="pvAdd">Add to bag</button>
       </div>
+      <p class="bnpl"${shop.bnpl ? '' : ' hidden'}>${BNPL_TEXT}</p>
       <p class="more">For lace sizes, density and length, see the <a href="#lace-guide" data-close>lace guide</a>.</p>
     </div>`;
   const body = $('#pvBody');
@@ -97,6 +98,23 @@ function renderBag() {
   $('#checkout').disabled = !ids.length; $('#checkout').style.opacity = ids.length ? 1 : .45;
   if (!ids.length) $('#coNote').hidden = true;
 }
+let shop = { configured: false, bnpl: false };
+const BNPL_TEXT = 'Pay over time at checkout with providers such as Klarna and Afterpay, subject to approval.';
+function showBnpl() { document.querySelectorAll('.bnpl').forEach(e => { e.textContent = BNPL_TEXT; e.hidden = !shop.bnpl; }); }
+fetch('api/checkout').then(r => r.ok ? r.json() : null).then(d => { if (d) { shop = d; showBnpl(); } }).catch(() => {});
+async function startCheckout() {
+  const btn = $('#checkout'), note = $('#coNote');
+  const items = Object.keys(bag).map(id => ({ id, qty: bag[id] }));
+  if (!items.length) return;
+  btn.disabled = true; btn.textContent = 'Opening secure checkout…'; note.hidden = true;
+  try {
+    const r = await fetch('api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d.url) { location.href = d.url; return; }
+    note.textContent = d.error === 'not_configured' ? 'Checkout is not yet available. Your bag is saved on this device.' : 'Checkout could not be started. Please try again.';
+  } catch (e) { note.textContent = 'Checkout could not be started. Check your connection and try again.'; }
+  note.hidden = false; btn.disabled = false; btn.textContent = 'Check out';
+}
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
 function addToBag(id, q = 1) { bag[id] = Math.min(9, (bag[id] || 0) + q); saveBag(); renderBag(); toast('Added to bag'); }
@@ -117,7 +135,7 @@ document.addEventListener('click', e => {
   if (t.closest('#bagOpen')) { renderBag(); $('#bag').showModal(); return; }
   const bq = t.closest('[data-bq]'); if (bq) { const id = bq.dataset.id; bag[id] = Math.min(9, (bag[id] || 0) + +bq.dataset.bq); if (bag[id] < 1) delete bag[id]; saveBag(); renderBag(); return; }
   const rm = t.closest('[data-rm]'); if (rm) { delete bag[rm.dataset.rm]; saveBag(); renderBag(); toast('Removed from bag'); return; }
-  if (t.closest('#checkout')) { $('#coNote').hidden = false; return; }
+  if (t.closest('#checkout')) { startCheckout(); return; }
   const cl = t.closest('[data-close]'); if (cl) { cl.closest('dialog').close(); return; }
   if (t.tagName === 'DIALOG') t.close();
 });
@@ -125,3 +143,12 @@ $('#sort').addEventListener('change', e => { state.sort = e.target.value; render
 $('#pv').addEventListener('close', () => { if (location.hash.startsWith('#wig-')) history.replaceState(null, '', '#shop'); });
 function route() { const h = location.hash.slice(1); if (h.startsWith('wig-') && byId[h.slice(4)]) openProduct(h.slice(4), false); }
 addEventListener('hashchange', route); route();
+(() => {
+  const q = new URLSearchParams(location.search);
+  if (q.get('order') !== 'complete') return;
+  history.replaceState(null, '', location.pathname);
+  const st = q.get('status');
+  if (st && st !== 'success') { toast('Payment was not completed. Your bag is unchanged.'); return; }
+  bag = {}; saveBag(); renderBag();
+  const d = $('#thanks'); if (d) d.showModal(); else toast('Thank you. Your order has been received.');
+})();
