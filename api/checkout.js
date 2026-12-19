@@ -1,33 +1,47 @@
-// Creates a Whop checkout for the bag. Prices come from the server-side catalog, never from the browser.
+// Creates a Stripe Checkout Session for the bag. Prices come from the server-side catalog, never from the browser.
 const CATALOG = require('./_catalog.js');
-const BNPL_METHODS = ['klarna', 'afterpay_clearpay', 'zip', 'sezzle', 'splitit', 'claritypay'];
+const STRIPE = 'https://api.stripe.com/v1';
+const PAY_LATER = ['affirm', 'klarna', 'afterpay_clearpay', 'zip'];
 
-function send(res, status, body) {
+function send(res, status, body, cache) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Cache-Control', cache || 'no-store');
   res.end(JSON.stringify(body));
 }
 
-async function createCheckout(base, key, payload) {
-  const r = await fetch(base + '/checkout_configurations', {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+async function stripe(key, method, path, params) {
+  const r = await fetch((process.env.STRIPE_API_BASE || STRIPE) + path, {
+    method,
+    headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: params ? params.toString() : undefined,
     signal: AbortSignal.timeout(15000),
   });
-  const text = await r.text();
   let data = null;
-  try { data = JSON.parse(text); } catch (e) {}
-  return { ok: r.ok, status: r.status, data, text };
+  try { data = await r.json(); } catch (e) {}
+  return { ok: r.ok, status: r.status, data };
+}
+
+// Which pay-later methods are switched on in the Stripe Dashboard, so the store only advertises what checkout will offer.
+async function payLaterMethods(key) {
+  if (process.env.STRIPE_BNPL) return process.env.STRIPE_BNPL.split(',').map(s => s.trim()).filter(m => PAY_LATER.includes(m));
+  try {
+    const out = await stripe(key, 'GET', '/payment_method_configurations?limit=20');
+    const list = out.ok && out.data && Array.isArray(out.data.data) ? out.data.data : [];
+    const cfg = list.find(c => c.is_default && c.active !== false) || list.find(c => c.active !== false);
+    if (!cfg) return [];
+    return PAY_LATER.filter(m => cfg[m] && cfg[m].available === true && cfg[m].display_preference && cfg[m].display_preference.value === 'on');
+  } catch (e) { return []; }
 }
 
 module.exports = async (req, res) => {
-  const key = process.env.WHOP_API_KEY, company = process.env.WHOP_COMPANY_ID, product = process.env.WHOP_PRODUCT_ID;
-  const configured = Boolean(key && company && product);
-  const bnpl = configured && process.env.WHOP_BNPL === '1';
+  const key = process.env.STRIPE_SECRET_KEY;
+  const configured = Boolean(key);
 
-  if (req.method === 'GET') return send(res, 200, { configured, bnpl });
+  if (req.method === 'GET') {
+    if (!configured) return send(res, 200, { configured, bnpl: [] });
+    return send(res, 200, { configured, bnpl: await payLaterMethods(key) }, 'public, s-maxage=300, stale-while-revalidate=600');
+  }
   if (req.method !== 'POST') { res.setHeader('Allow', 'GET, POST'); return send(res, 405, { error: 'method_not_allowed' }); }
   if (!configured) return send(res, 503, { error: 'not_configured' });
 
@@ -36,56 +50,43 @@ module.exports = async (req, res) => {
   const items = body && Array.isArray(body.items) ? body.items : null;
   if (!items || !items.length || items.length > 40) return send(res, 400, { error: 'invalid_items' });
 
-  const lines = [], seen = new Set();
-  let cents = 0, count = 0;
-  for (const it of items) {
-    const id = it && typeof it.id === 'string' ? it.id : '';
-    const qty = Number(it && it.qty);
+  const site = (process.env.SITE_URL || 'https://' + (process.env.VERCEL_PROJECT_PRODUCTION_URL || req.headers.host)).replace(/\/$/, '');
+  const p = new URLSearchParams();
+  p.set('mode', 'payment');
+  p.set('success_url', site + '/?order=complete');
+  p.set('cancel_url', site + '/?order=cancelled');
+  p.set('phone_number_collection[enabled]', 'true');
+  (process.env.STRIPE_SHIP_COUNTRIES || 'US').split(',').map(s => s.trim().toUpperCase()).filter(Boolean)
+    .forEach((c, i) => p.set(`shipping_address_collection[allowed_countries][${i}]`, c));
+
+  const seen = new Set(), summary = [];
+  for (let i = 0; i < items.length; i++) {
+    const id = items[i] && typeof items[i].id === 'string' ? items[i].id : '';
+    const qty = Number(items[i] && items[i].qty);
     if (!Object.prototype.hasOwnProperty.call(CATALOG, id) || seen.has(id) || !Number.isInteger(qty) || qty < 1 || qty > 9) return send(res, 400, { error: 'invalid_items' });
     seen.add(id);
-    cents += Math.round(CATALOG[id].p * 100) * qty;
-    count += qty;
-    lines.push({ id, n: CATALOG[id].n, qty });
+    const w = CATALOG[id], k = `line_items[${i}]`;
+    p.set(k + '[quantity]', String(qty));
+    p.set(k + '[price_data][currency]', 'usd');
+    p.set(k + '[price_data][unit_amount]', String(Math.round(w.p * 100)));
+    p.set(k + '[price_data][product_data][name]', w.n);
+    p.set(k + '[price_data][product_data][description]', w.d);
+    p.set(k + '[price_data][product_data][images][0]', site + '/' + w.img);
+    p.set(k + '[price_data][product_data][metadata][sku]', id);
+    summary.push(id + ' x' + qty);
   }
+  p.set('metadata[source]', 'wigs-by-carly');
+  p.set('metadata[items]', summary.join(', ').slice(0, 480));
 
-  const site = process.env.SITE_URL || 'https://' + (process.env.VERCEL_PROJECT_PRODUCTION_URL || req.headers.host);
-  const payload = {
-    account_id: company,
-    mode: 'payment',
-    currency: 'usd',
-    redirect_url: site.replace(/\/$/, '') + '/?order=complete',
-    metadata: { source: 'wigs-by-carly', items: lines.map(l => l.id + ' x' + l.qty).join(', ').slice(0, 480), total: (cents / 100).toFixed(2) },
-    variant: {
-      product_id: product,
-      title: `Wigs By Carly order, ${count} wig${count === 1 ? '' : 's'}`,
-      description: lines.map(l => `${l.qty} x ${l.n}`).join('; ').slice(0, 1000),
-      billing_type: 'one_time',
-      initial_price: cents / 100,
-      currency: 'usd',
-      release_method: 'buy_now',
-      visibility: 'hidden',
-      force_create_new_plan: true,
-    },
-  };
-  if (bnpl) payload.payment_method_configuration = { enabled: (process.env.WHOP_BNPL_METHODS || BNPL_METHODS.join(',')).split(',').map(s => s.trim()).filter(Boolean), disabled: [], include_platform_defaults: true };
-
-  const base = (process.env.WHOP_API_BASE || 'https://api.whop.com/api/v1').replace(/\/$/, '');
   try {
-    let out = await createCheckout(base, key, payload);
-    if (!out.ok && payload.payment_method_configuration && out.status >= 400 && out.status < 500 && out.status !== 401 && out.status !== 403) {
-      // The account may not have financing switched on yet. Retry with Whop's default payment methods.
-      console.error('Whop rejected the pay-later configuration:', out.status, out.text.slice(0, 500));
-      delete payload.payment_method_configuration;
-      out = await createCheckout(base, key, payload);
-    }
-    if (!out.ok || !out.data || !out.data.purchase_url) {
-      console.error('Whop checkout failed:', out.status, out.text.slice(0, 800));
+    const out = await stripe(key, 'POST', '/checkout/sessions', p);
+    if (!out.ok || !out.data || !out.data.url) {
+      console.error('Stripe checkout failed:', out.status, out.data && out.data.error && (out.data.error.code || out.data.error.type), out.data && out.data.error && out.data.error.message);
       return send(res, 502, { error: 'checkout_failed' });
     }
-    const url = out.data.purchase_url.startsWith('http') ? out.data.purchase_url : 'https://whop.com' + out.data.purchase_url;
-    return send(res, 200, { url });
+    return send(res, 200, { url: out.data.url });
   } catch (e) {
-    console.error('Whop checkout error:', e && e.message);
+    console.error('Stripe checkout error:', e && e.message);
     return send(res, 502, { error: 'checkout_failed' });
   }
 };
