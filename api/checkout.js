@@ -2,6 +2,9 @@
 const CATALOG = require('./_catalog.js');
 const STRIPE = 'https://api.stripe.com/v1';
 const PAY_LATER = ['affirm', 'klarna', 'afterpay_clearpay', 'zip'];
+const SHIPPING_CENTS = 899;
+// Stripe's per-order ceilings for the pay-later methods, in cents. Above a ceiling the method is removed from checkout.
+const CEILINGS = { zip: 150000, afterpay_clearpay: 400000 };
 
 function send(res, status, body, cache) {
   res.statusCode = status;
@@ -13,7 +16,7 @@ function send(res, status, body, cache) {
 async function stripe(key, method, path, params) {
   const r = await fetch((process.env.STRIPE_API_BASE || STRIPE) + path, {
     method,
-    headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/x-www-form-urlencoded' },
+    headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/x-www-form-urlencoded', 'Stripe-Version': process.env.STRIPE_API_VERSION || '2026-10-28.endive' },
     body: params ? params.toString() : undefined,
     signal: AbortSignal.timeout(15000),
   });
@@ -39,8 +42,8 @@ module.exports = async (req, res) => {
   const configured = Boolean(key);
 
   if (req.method === 'GET') {
-    if (!configured) return send(res, 200, { configured, bnpl: [] });
-    return send(res, 200, { configured, bnpl: await payLaterMethods(key) }, 'public, s-maxage=300, stale-while-revalidate=600');
+    if (!configured) return send(res, 200, { configured, bnpl: [], shipping: SHIPPING_CENTS / 100 });
+    return send(res, 200, { configured, bnpl: await payLaterMethods(key), shipping: SHIPPING_CENTS / 100 }, 'public, s-maxage=300, stale-while-revalidate=600');
   }
   if (req.method !== 'POST') { res.setHeader('Allow', 'GET, POST'); return send(res, 405, { error: 'method_not_allowed' }); }
   if (!configured) return send(res, 503, { error: 'not_configured' });
@@ -59,7 +62,15 @@ module.exports = async (req, res) => {
   (process.env.STRIPE_SHIP_COUNTRIES || 'US').split(',').map(s => s.trim().toUpperCase()).filter(Boolean)
     .forEach((c, i) => p.set(`shipping_address_collection[allowed_countries][${i}]`, c));
 
+  p.set('shipping_options[0][shipping_rate_data][type]', 'fixed_amount');
+  p.set('shipping_options[0][shipping_rate_data][display_name]', 'Standard shipping');
+  p.set('shipping_options[0][shipping_rate_data][fixed_amount][amount]', String(SHIPPING_CENTS));
+  p.set('shipping_options[0][shipping_rate_data][fixed_amount][currency]', 'usd');
+  p.set('shipping_options[0][shipping_rate_data][tax_behavior]', 'exclusive');
+  if (process.env.STRIPE_TAX !== 'off') p.set('automatic_tax[enabled]', 'true');
+
   const seen = new Set(), summary = [];
+  let cents = SHIPPING_CENTS;
   for (let i = 0; i < items.length; i++) {
     const id = items[i] && typeof items[i].id === 'string' ? items[i].id : '';
     const qty = Number(items[i] && items[i].qty);
@@ -69,12 +80,15 @@ module.exports = async (req, res) => {
     p.set(k + '[quantity]', String(qty));
     p.set(k + '[price_data][currency]', 'usd');
     p.set(k + '[price_data][unit_amount]', String(Math.round(w.p * 100)));
+    p.set(k + '[price_data][tax_behavior]', 'exclusive');
+    cents += Math.round(w.p * 100) * qty;
     p.set(k + '[price_data][product_data][name]', w.n);
     p.set(k + '[price_data][product_data][description]', w.d);
     p.set(k + '[price_data][product_data][images][0]', site + '/' + w.img);
     p.set(k + '[price_data][product_data][metadata][sku]', id);
     summary.push(id + ' x' + qty);
   }
+  Object.keys(CEILINGS).filter(m => cents > CEILINGS[m]).forEach((m, i) => p.set(`excluded_payment_method_types[${i}]`, m));
   p.set('metadata[source]', 'wigs-by-carly');
   p.set('metadata[items]', summary.join(', ').slice(0, 480));
 
