@@ -68,7 +68,7 @@ function openProduct(id, push = true) {
         <span class="qty"><button type="button" data-q="-1" aria-label="Decrease quantity">−</button><output id="pvQty" aria-live="polite">1</output><button type="button" data-q="1" aria-label="Increase quantity">+</button></span>
         <button class="btn" type="button" id="pvAdd">Add to bag</button>
       </div>
-      <p class="bnpl"${bnplText() ? '' : ' hidden'}>${bnplText()}</p>
+      <p class="bnpl"${bnplText(p.p + SHIPPING) ? '' : ' hidden'}>${bnplText(p.p + SHIPPING)}</p>
       <p class="more">For lace sizes, density and length, see the <a href="#lace-guide" data-close>lace guide</a>.</p>
     </div>`;
   const body = $('#pvBody');
@@ -97,15 +97,19 @@ function renderBag() {
   $('#subtotal').textContent = money(ids.reduce((s, id) => s + byId[id].p * bag[id], 0));
   $('#checkout').disabled = !ids.length; $('#checkout').style.opacity = ids.length ? 1 : .45;
   if (!ids.length) $('#coNote').hidden = true;
+  showBnpl();
 }
 let shop = { configured: false, bnpl: [] };
-const PAY_LATER = { affirm: 'Affirm', klarna: 'Klarna', afterpay_clearpay: 'Afterpay', zip: 'Zip' };
-function bnplText() {
-  const n = shop.bnpl.map(m => PAY_LATER[m]).filter(Boolean);
+const SHIPPING = 8.99;
+// Name, minimum and maximum order total for each pay-later method, so a method is only mentioned where checkout will offer it.
+const PAY_LATER = { affirm: ['Affirm', 50, 30000], klarna: ['Klarna', 0, Infinity], afterpay_clearpay: ['Afterpay', 1, 4000], zip: ['Zip', 35, 1500] };
+function bnplText(amount) {
+  const n = shop.bnpl.map(m => PAY_LATER[m]).filter(x => x && amount >= x[1] && amount <= x[2]).map(x => x[0]);
   if (!n.length) return '';
   return `Pay over time with ${n.length > 1 ? n.slice(0, -1).join(', ') + ' or ' + n[n.length - 1] : n[0]} at checkout, subject to approval.`;
 }
-function showBnpl() { const t = bnplText(); document.querySelectorAll('.bnpl').forEach(e => { e.textContent = t; e.hidden = !t; }); }
+function bagTotal() { return Object.keys(bag).reduce((s, id) => s + byId[id].p * bag[id], 0) + SHIPPING; }
+function showBnpl() { const t = Object.keys(bag).length ? bnplText(bagTotal()) : ''; document.querySelectorAll('#bag .bnpl').forEach(e => { e.textContent = t; e.hidden = !t; }); }
 fetch('api/checkout').then(r => r.ok ? r.json() : null).then(d => { if (d) { shop = { configured: !!d.configured, bnpl: Array.isArray(d.bnpl) ? d.bnpl : [] }; showBnpl(); } }).catch(() => {});
 async function startCheckout() {
   const btn = $('#checkout'), note = $('#coNote');
