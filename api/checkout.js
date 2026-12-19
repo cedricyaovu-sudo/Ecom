@@ -1,6 +1,7 @@
 // Creates a Stripe Checkout Session for the bag. Prices come from the server-side catalog, never from the browser.
 // Settings (Vercel environment variables): STRIPE_SECRET_KEY (required); optional SITE_URL, STRIPE_BNPL,
 // STRIPE_SHIP_COUNTRIES, STRIPE_TAX=on, STRIPE_API_VERSION. A change to any of them needs a new deployment.
+const crypto = require('crypto');
 const CATALOG = require('./_catalog.js');
 const STRIPE = 'https://api.stripe.com/v1';
 const PAY_LATER = ['affirm', 'klarna', 'afterpay_clearpay'];
@@ -60,7 +61,8 @@ module.exports = async (req, res) => {
   const site = (process.env.SITE_URL || 'https://' + (process.env.VERCEL_PROJECT_PRODUCTION_URL || req.headers.host)).replace(/\/$/, '');
   const p = new URLSearchParams();
   p.set('mode', 'payment');
-  p.set('success_url', site + '/?order=complete');
+  // Stripe replaces {CHECKOUT_SESSION_ID} itself; the confirmation page uses it to look the order up.
+  p.set('success_url', site + '/?order=complete&session_id={CHECKOUT_SESSION_ID}');
   p.set('cancel_url', site + '/?order=cancelled');
   p.set('phone_number_collection[enabled]', 'true');
   (process.env.STRIPE_SHIP_COUNTRIES || 'US').split(',').map(s => s.trim().toUpperCase()).filter(Boolean)
@@ -93,6 +95,12 @@ module.exports = async (req, res) => {
     summary.push(id + ' x' + qty);
   }
   NEVER.concat(Object.keys(CEILINGS).filter(m => cents > CEILINGS[m])).forEach((m, i) => p.set(`excluded_payment_method_types[${i}]`, m));
+  // Order number shown to the shopper and on the payment in the Stripe Dashboard. Letters and digits that are hard to misread.
+  const ref = 'WBC-' + Array.from(crypto.randomBytes(8), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');
+  p.set('client_reference_id', ref);
+  p.set('payment_intent_data[description]', 'Wigs By Carly order ' + ref);
+  p.set('payment_intent_data[metadata][order]', ref);
+  p.set('metadata[order]', ref);
   p.set('metadata[source]', 'wigs-by-carly');
   p.set('metadata[items]', summary.join(', ').slice(0, 480));
 
