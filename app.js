@@ -141,8 +141,9 @@ async function startCheckout() {
   note.hidden = false; btn.disabled = false; btn.textContent = 'Check out';
 }
 let toastT;
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
-function addToBag(id, q = 1) { bag[id] = Math.min(9, (bag[id] || 0) + q); saveBag(); renderBag(); toast('Added to bag'); }
+// opensBag marks the popup as a link to the bag; only the "Added to bag" popup uses it.
+function toast(msg, opensBag) { const t = $('#toast'); t.textContent = msg; t.toggleAttribute('data-go', !!opensBag); t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
+function addToBag(id, q = 1) { bag[id] = Math.min(9, (bag[id] || 0) + q); saveBag(); renderBag(); toast('Added to bag', true); }
 
 $('#arches').insertAdjacentHTML('afterbegin', [[26, 'Brown body wave'], [38, 'Ginger body wave'], [36, 'Layered pixie']].map(([o, t]) => { const p = byO[o]; return `<button class="arch" type="button" data-open="${p.id}" aria-label="${esc(p.n)}, ${money(p.p)}. View details"><span class="ph"><img src="${p.im[0]}" alt="${esc(p.n)}" width="820" height="820"></span><span class="tagl">${t}</span></button>`; }).join(''));
 $('#texrow').innerHTML = [['Straight', 0], ['Body wave', 1], ['Deep wave', 16], ['Curly', 18], ['Kinky straight', 15]].map(([t, o]) => `<button class="texbtn" type="button" data-tex="${t}"><span class="ring"><img src="${byO[o].im[0]}" alt="" loading="lazy"></span>${t}</button>`).join('');
@@ -158,6 +159,7 @@ document.addEventListener('click', e => {
   const add = t.closest('[data-add]'); if (add) { addToBag(add.dataset.add); return; }
   const op = t.closest('[data-open]'); if (op) { openProduct(op.dataset.open); return; }
   if (t.closest('#bagOpen')) { renderBag(); $('#bag').showModal(); return; }
+  if (t.closest('#toast[data-go]')) { clearTimeout(toastT); $('#toast').classList.remove('on'); renderBag(); if (!$('#bag').open) $('#bag').showModal(); return; }
   const bq = t.closest('[data-bq]'); if (bq) { const id = bq.dataset.id; bag[id] = Math.min(9, (bag[id] || 0) + +bq.dataset.bq); if (bag[id] < 1) delete bag[id]; saveBag(); renderBag(); return; }
   const rm = t.closest('[data-rm]'); if (rm) { delete bag[rm.dataset.rm]; saveBag(); renderBag(); toast('Removed from bag'); return; }
   if (t.closest('#checkout')) { startCheckout(); return; }
