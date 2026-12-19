@@ -1,4 +1,5 @@
 // Creates a Stripe Checkout Session for the bag. Prices come from the server-side catalog, never from the browser.
+// Whether payments are real depends only on the key: a test key makes test sessions, a live key makes live ones.
 // Settings (Vercel environment variables): STRIPE_SECRET_KEY (required); optional SITE_URL, STRIPE_BNPL,
 // STRIPE_SHIP_COUNTRIES, STRIPE_TAX=on, STRIPE_API_VERSION. A change to any of them needs a new deployment.
 const crypto = require('crypto');
