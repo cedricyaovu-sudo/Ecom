@@ -191,8 +191,8 @@ function showOrder(o) {
   pics.querySelectorAll('.arch').forEach(a => a.remove());
   pics.classList.toggle('n1', shown.length === 1);
   pics.insertAdjacentHTML('beforeend', shown.map(p => `<span class="arch"><span class="ph"><img src="${p.im[0]}" alt="${esc(p.n)}" width="820" height="820"></span></span>`).join(''));
-  const first1 = o ? `<li><h3>Keep your order number</h3><p>Your order number is <b>${esc(o.ref)}</b>. No confirmation email is sent, so save a screenshot of this page for your records.</p></li>`
-    : '<li><h3>Order received</h3><p>Your order is being prepared for shipping.</p></li>';
+  const first1 = o ? `<li><h3>Keep your order number</h3><p>Your order number is <b>${esc(o.ref)}</b>. A confirmation email is sent${email ? ' to ' + email : ''} within 24 hours.</p></li>`
+    : '<li><h3>Order received</h3><p>Your order is being prepared for shipping. A confirmation email is sent within 24 hours.</p></li>';
   $('#orderSteps').innerHTML = `
     ${first1}
     <li><h3>Shipping and tracking</h3><p>Your order ships by Standard shipping. We email your tracking number${email ? ' to ' + email : ''} when it ships.</p></li>

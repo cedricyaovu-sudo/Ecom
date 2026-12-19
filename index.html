@@ -102,6 +102,7 @@ body.ordered>section:not(#order),body.ordered>.scallop{display:none}
 .obody h2{font-size:clamp(28px,3.4vw,40px);color:var(--berry);margin-bottom:20px}
 .steps.osteps{grid-template-columns:1fr}
 .osteps b{font-weight:900;overflow-wrap:anywhere}
+.okiss{display:flex;justify-content:center;align-items:center;gap:clamp(14px,2vw,24px);margin:clamp(26px,3.4vw,40px) 0 0;font-size:clamp(64px,7.5vw,92px);line-height:1}
 .osum{background:var(--white);border:3px solid var(--ink);border-radius:26px;padding:24px clamp(16px,2.4vw,28px) 26px;box-shadow:8px 8px 0 var(--bubblegum)}
 .osum[hidden]{display:none}
 .olines{list-style:none;margin:0 0 6px;padding:0}
@@ -140,6 +141,7 @@ body.ordered>section:not(#order),body.ordered>.scallop{display:none}
     <div>
       <h2>What happens next</h2>
       <ol class="steps osteps" id="orderSteps"></ol>
+      <p class="okiss" aria-hidden="true"><span>💋</span><span>🤗</span></p>
     </div>
     <aside class="osum" id="orderSum" aria-labelledby="orderSumTitle" hidden></aside>
   </div>
