@@ -1,12 +1,14 @@
 // Creates a Stripe Checkout Session for the bag. Prices come from the server-side catalog, never from the browser.
 // Settings (Vercel environment variables): STRIPE_SECRET_KEY (required); optional SITE_URL, STRIPE_BNPL,
-// STRIPE_SHIP_COUNTRIES, STRIPE_TAX=off, STRIPE_API_VERSION. A change to any of them needs a new deployment.
+// STRIPE_SHIP_COUNTRIES, STRIPE_TAX=on, STRIPE_API_VERSION. A change to any of them needs a new deployment.
 const CATALOG = require('./_catalog.js');
 const STRIPE = 'https://api.stripe.com/v1';
-const PAY_LATER = ['affirm', 'klarna', 'afterpay_clearpay', 'zip'];
+const PAY_LATER = ['affirm', 'klarna', 'afterpay_clearpay'];
+// Never offered at checkout, whatever the Stripe Dashboard has switched on.
+const NEVER = ['zip'];
 const SHIPPING_CENTS = 899;
 // Stripe's per-order ceilings for the pay-later methods, in cents. Above a ceiling the method is removed from checkout.
-const CEILINGS = { zip: 150000, afterpay_clearpay: 400000 };
+const CEILINGS = { afterpay_clearpay: 400000 };
 
 function send(res, status, body, cache) {
   res.statusCode = status;
@@ -68,8 +70,8 @@ module.exports = async (req, res) => {
   p.set('shipping_options[0][shipping_rate_data][display_name]', 'Standard shipping');
   p.set('shipping_options[0][shipping_rate_data][fixed_amount][amount]', String(SHIPPING_CENTS));
   p.set('shipping_options[0][shipping_rate_data][fixed_amount][currency]', 'usd');
-  p.set('shipping_options[0][shipping_rate_data][tax_behavior]', 'exclusive');
-  if (process.env.STRIPE_TAX !== 'off') p.set('automatic_tax[enabled]', 'true');
+  // Tax is not collected. Set STRIPE_TAX=on (with Stripe Tax set up in the Dashboard) to have Stripe add it.
+  if (process.env.STRIPE_TAX === 'on') p.set('automatic_tax[enabled]', 'true');
 
   const seen = new Set(), summary = [];
   let cents = SHIPPING_CENTS;
@@ -82,7 +84,7 @@ module.exports = async (req, res) => {
     p.set(k + '[quantity]', String(qty));
     p.set(k + '[price_data][currency]', 'usd');
     p.set(k + '[price_data][unit_amount]', String(Math.round(w.p * 100)));
-    p.set(k + '[price_data][tax_behavior]', 'exclusive');
+    if (process.env.STRIPE_TAX === 'on') p.set(k + '[price_data][tax_behavior]', 'exclusive');
     cents += Math.round(w.p * 100) * qty;
     p.set(k + '[price_data][product_data][name]', w.n);
     p.set(k + '[price_data][product_data][description]', w.d);
@@ -90,7 +92,7 @@ module.exports = async (req, res) => {
     p.set(k + '[price_data][product_data][metadata][sku]', id);
     summary.push(id + ' x' + qty);
   }
-  Object.keys(CEILINGS).filter(m => cents > CEILINGS[m]).forEach((m, i) => p.set(`excluded_payment_method_types[${i}]`, m));
+  NEVER.concat(Object.keys(CEILINGS).filter(m => cents > CEILINGS[m])).forEach((m, i) => p.set(`excluded_payment_method_types[${i}]`, m));
   p.set('metadata[source]', 'wigs-by-carly');
   p.set('metadata[items]', summary.join(', ').slice(0, 480));
 
