@@ -3,7 +3,10 @@ P.forEach(p => { p.im = Array.from({ length: p.k }, (_, n) => 'photos/p' + Strin
 const $ = (s, r = document) => r.querySelector(s);
 const money = n => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const byId = Object.fromEntries(P.map(p => [p.id, p]));
+// Wig accessories offered in the bag. Prices here are for display; checkout charges the server-side price list.
+const A = [{"id":"acc-lace-glue","k":"lace-glue","n":"Lace Wig Glue","s":"60 ml bottle","p":36.68},{"id":"acc-glue-remover","k":"glue-remover","n":"Lace Glue Remover","s":"30 ml bottle","p":31.06},{"id":"acc-melt-band","k":"melt-band","n":"Lace Melting Band","s":"Adjustable, 1 band","p":30.33},{"id":"acc-wig-caps","k":"wig-caps","n":"Stocking Wig Caps","s":"Brown, 2-pack","p":29.81},{"id":"acc-grip-band","k":"grip-band","n":"Silicone Wig Grip Band","s":"Black, 1 band","p":30.78},{"id":"acc-edge-brush","k":"edge-brush","n":"Edge Brush and Comb","s":"Double-sided, pink","p":29.96},{"id":"acc-wig-hanger","k":"wig-hanger","n":"Collapsible Wig Hanger","s":"15 in, 1 hanger","p":32.99},{"id":"acc-satin-bonnet","k":"satin-bonnet","n":"Satin Sleep Bonnet","s":"Purple paisley","p":31.08},{"id":"acc-wide-tooth-comb","k":"wide-tooth-comb","n":"Wide-Tooth Comb","s":"24 cm, black","p":30.96}];
+A.forEach(a => { a.im = ['photos/a-' + a.k + '.webp']; a.hair = a.s; a.acc = true; });
+const byId = Object.fromEntries(P.concat(A).map(p => [p.id, p]));
 const byO = Object.fromEntries(P.map(p => [p.o, p]));
 
 const STYLES = ['All', 'Lace front', 'Glueless', 'Headband & half wigs', 'Bobs & pixies'];
@@ -51,7 +54,7 @@ function renderGrid() {
 }
 
 function openProduct(id, push = true) {
-  const p = byId[id]; if (!p) return;
+  const p = byId[id]; if (!p || p.acc) return;
   let q = 1;
   const specs = [['Hair', p.hair], ['Texture', p.tex], ['Color', p.col], ['Lace and cap', p.lace.replace(/\.$/, '')], p.den ? ['Density', p.den + '%'] : null, p.len.length ? ['Length' + (p.len.length > 1 ? 's' : ''), p.len.map(l => l + ' in').join(', ')] : null, ['Details', p.det]].filter(Boolean);
   $('#pvBody').innerHTML = `
@@ -89,7 +92,7 @@ function renderBag() {
   $('#bagCount').textContent = bagCount();
   const ids = Object.keys(bag);
   $('#lines').innerHTML = ids.length ? ids.map(id => { const p = byId[id]; return `
-    <div class="line">
+    <div class="line${p.acc ? ' acc' : ''}">
       <img src="${p.im[0]}" alt="">
       <div><b>${esc(p.n)}</b><small>${esc(p.hair)}</small>
         <span class="qty"><button type="button" data-bq="-1" data-id="${id}" aria-label="Decrease quantity of ${esc(p.n)}">−</button><output>${bag[id]}</output><button type="button" data-bq="1" data-id="${id}" aria-label="Increase quantity of ${esc(p.n)}">+</button></span></div>
@@ -98,7 +101,17 @@ function renderBag() {
   $('#subtotal').textContent = money(ids.reduce((s, id) => s + byId[id].p * bag[id], 0));
   $('#checkout').disabled = !ids.length; $('#checkout').style.opacity = ids.length ? 1 : .45;
   if (!ids.length) $('#coNote').hidden = true;
+  // Accessories are offered once something is in the bag. The row is built once, so it keeps its scroll position.
+  $('#addons').hidden = !ids.length;
+  document.querySelectorAll('#arow [data-acc]').forEach(b => { const inBag = bag[b.dataset.acc] > 0; b.textContent = inBag ? 'Added' : 'Add'; b.classList.toggle('in', inBag); });
   showBnpl();
+}
+// The bag total. Where checkout offers a four-payment plan for it, the total is struck through and one payment is shown.
+function showTotal() {
+  const has = Object.keys(bag).length > 0, total = has ? bagTotal() : 0, split = has && !!bnplText(total);
+  $('#total').textContent = money(total); $('#total').classList.toggle('struck', split);
+  $('#perAmt').textContent = money(Math.round(total * 25) / 100);
+  $('#per').hidden = !split; $('#perNote').hidden = !split;
 }
 let shop = { configured: false, bnpl: [] };
 const SHIPPING = 8.99;
@@ -120,25 +133,28 @@ function payLogos(amount) {
     .map(m => `<li class="pl-${m}"><img src="${PAY_LOGO[m][1]}" alt="${PAY_LOGO[m][0]}" width="${PAY_LOGO[m][2]}" height="${PAY_LOGO[m][3]}" decoding="async"></li>`).join('');
 }
 function bagTotal() { return Object.keys(bag).reduce((s, id) => s + byId[id].p * bag[id], 0) + SHIPPING; }
-function showBnpl() { const t = Object.keys(bag).length ? bnplText(bagTotal()) : ''; document.querySelectorAll('#bag .bnpl').forEach(e => { e.textContent = t; e.hidden = !t; });
+function showBnpl() { showTotal(); const t = Object.keys(bag).length ? bnplText(bagTotal()) : ''; document.querySelectorAll('#bag .bnpl').forEach(e => { e.textContent = t; e.hidden = !t; });
   document.querySelectorAll('.bnpl[data-amount]').forEach(e => { const v = bnplText(+e.dataset.amount); e.textContent = v; e.hidden = !v; });
   document.querySelectorAll('.paylogos').forEach(e => { const h = payLogos(+e.dataset.amount); if (e.innerHTML !== h) e.innerHTML = h; e.hidden = !h; });
   // "Pay in 4" on the cards appears only when checkout offers a pay-later method for that total.
   document.querySelectorAll('.p4').forEach(e => e.classList.toggle('ok', !!bnplText(+e.dataset.total)));
   document.body.classList.toggle('p4on', shop.bnpl.length > 0); }
-fetch('api/checkout').then(r => r.ok ? r.json() : null).then(d => { if (d) { shop = { configured: !!d.configured, bnpl: Array.isArray(d.bnpl) ? d.bnpl : [] }; showBnpl(); } }).catch(() => {});
-async function startCheckout() {
+const shopReady = fetch('api/checkout').then(r => r.ok ? r.json() : null).then(d => { if (d) { shop = { configured: !!d.configured, bnpl: Array.isArray(d.bnpl) ? d.bnpl : [] }; showBnpl(); } }).catch(() => {});
+// pay is set only after a pay-later method turned the order down: the next pay-later method to offer, or 'full' for none.
+async function startCheckout(pay) {
   const btn = $('#checkout'), note = $('#coNote');
   const items = Object.keys(bag).map(id => ({ id, qty: bag[id] }));
-  if (!items.length) return;
+  if (!items.length) return false;
   btn.disabled = true; btn.textContent = 'Opening secure checkout…'; note.hidden = true;
   try {
-    const r = await fetch('api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) });
+    const r = await fetch('api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pay ? { items, pay } : { items }) });
     const d = await r.json().catch(() => ({}));
-    if (r.ok && d.url) { location.href = d.url; return; }
+    // The session is remembered so that, if the shopper comes back, the store can ask whether a pay-later method turned it down.
+    if (r.ok && d.url) { try { if (d.id) localStorage.setItem('wbc-co', d.id); } catch (e) {} location.href = d.url; return true; }
     note.textContent = d.error === 'not_configured' ? 'Checkout is not yet available. Your bag is saved on this device.' : 'Checkout could not be started. Please try again.';
   } catch (e) { note.textContent = 'Checkout could not be started. Check your connection and try again.'; }
   note.hidden = false; btn.disabled = false; btn.textContent = 'Check out';
+  return false;
 }
 let toastT;
 // opensBag marks the popup as a link to the bag; only the "Added to bag" popup uses it.
@@ -149,6 +165,7 @@ $('#arches').insertAdjacentHTML('afterbegin', [[26, 'Brown body wave'], [38, 'Gi
 $('#texrow').innerHTML = [['Straight', 0], ['Body wave', 1], ['Deep wave', 16], ['Curly', 18], ['Kinky straight', 15]].map(([t, o]) => `<button class="texbtn" type="button" data-tex="${t}"><span class="ring"><img src="${byO[o].im[0]}" alt="" loading="lazy"></span>${t}</button>`).join('');
 
 chips($('#fStyle'), STYLES, 'st'); chips($('#fTex'), TEXES, 'tex'); chips($('#fCol'), COLORS, 'col');
+$('#arow').innerHTML = A.map(a => `<li class="acard"><span class="aph"><img src="${a.im[0]}" alt="" width="480" height="480" loading="lazy"></span><b>${esc(a.n)}</b><small>${esc(a.s)}</small><span class="abuy"><span class="price">${money(a.p)}</span><button class="add" type="button" data-acc="${a.id}" aria-label="Add ${esc(a.n)} to bag">Add</button></span></li>`).join('');
 renderGrid(); renderBag();
 
 document.addEventListener('click', e => {
@@ -156,6 +173,7 @@ document.addEventListener('click', e => {
   const chip = t.closest('.chip'); if (chip) { state[chip.dataset.k] = chip.dataset.v; syncChips(); renderGrid(); return; }
   const tx = t.closest('[data-tex]'); if (tx) { state.st = 'All'; state.col = 'All'; state.tex = tx.dataset.tex; syncChips(); renderGrid(); $('#shop').scrollIntoView(); return; }
   if (t.closest('#clearF')) { state.st = state.tex = state.col = 'All'; syncChips(); renderGrid(); return; }
+  const acc = t.closest('[data-acc]'); if (acc) { const id = acc.dataset.acc; bag[id] = Math.min(9, (bag[id] || 0) + 1); saveBag(); renderBag(); return; }
   const add = t.closest('[data-add]'); if (add) { addToBag(add.dataset.add); return; }
   const op = t.closest('[data-open]'); if (op) { openProduct(op.dataset.open); return; }
   if (t.closest('#bagOpen')) { renderBag(); $('#bag').showModal(); return; }
@@ -163,6 +181,7 @@ document.addEventListener('click', e => {
   const bq = t.closest('[data-bq]'); if (bq) { const id = bq.dataset.id; bag[id] = Math.min(9, (bag[id] || 0) + +bq.dataset.bq); if (bag[id] < 1) delete bag[id]; saveBag(); renderBag(); return; }
   const rm = t.closest('[data-rm]'); if (rm) { delete bag[rm.dataset.rm]; saveBag(); renderBag(); toast('Removed from bag'); return; }
   if (t.closest('#checkout')) { startCheckout(); return; }
+  if (t.closest('#nudgeGo')) { nudgeGo(); return; }
   const cl = t.closest('[data-close]'); if (cl) { cl.closest('dialog').close(); return; }
   if (t.tagName === 'DIALOG') t.close();
 });
@@ -170,6 +189,44 @@ $('#sort').addEventListener('change', e => { state.sort = e.target.value; render
 $('#pv').addEventListener('close', () => { if (location.hash.startsWith('#wig-')) history.replaceState(null, '', '#shop'); });
 function route() { const h = location.hash.slice(1); if (h.startsWith('wig-') && byId[h.slice(4)]) openProduct(h.slice(4), false); }
 addEventListener('hashchange', route); route();
+/* pay-later declines */
+// When a shopper comes back from checkout, the store asks whether a pay-later method turned the order down. If one did, the
+// shopper is sent to the next pay-later method; once every one has, to checkout for the full amount.
+const NUDGE_SECONDS = 8;
+let nudgeT, nudgePay = '';
+function triedMethods() { try { const t = JSON.parse(sessionStorage.getItem('wbc-tried') || '[]'); return Array.isArray(t) ? t.filter(m => PAY_LATER[m]) : []; } catch (e) { return []; } }
+async function afterCancel() {
+  const plain = () => toast('Checkout was cancelled. Your bag is unchanged 🥰');
+  let sid = ''; try { sid = localStorage.getItem('wbc-co') || ''; localStorage.removeItem('wbc-co'); } catch (e) {}
+  if (!sid || !Object.keys(bag).length || !$('#nudge')) return plain();
+  let d = null;
+  try { const r = await fetch('api/declined?session_id=' + encodeURIComponent(sid)); d = r.ok ? await r.json() : null; } catch (e) {}
+  if (!d || !PAY_LATER[d.declined]) return plain();
+  const tried = triedMethods(); if (!tried.includes(d.declined)) tried.push(d.declined);
+  try { sessionStorage.setItem('wbc-tried', JSON.stringify(tried)); } catch (e) {}
+  await shopReady;
+  const total = bagTotal();
+  const next = shop.bnpl.find(m => !tried.includes(m) && PAY_LATER[m] && total >= PAY_LATER[m][1] && total <= PAY_LATER[m][2]);
+  const names = tried.map(m => PAY_LATER[m][0]);
+  nudgePay = next || 'full';
+  $('#nudgeTitle').textContent = next ? `${PAY_LATER[d.declined][0]} didn't go through 🤗` : 'You can still check out 🤗';
+  $('#nudgeMsg').textContent = next ? `Your bag is unchanged. ${PAY_LATER[next][0]} is your next pay-later option.`
+    : `${names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]} didn't go through this time. You can check out for the full amount using a card, Apple Pay or your preferred payment method.`;
+  $('#nudgeGo').textContent = next ? `Continue with ${PAY_LATER[next][0]}` : 'Check out in full';
+  $('#nudgeGo').disabled = false;
+  let left = NUDGE_SECONDS;
+  const tick = () => { $('#nudgeCount').textContent = `Taking you there in ${left} second${left === 1 ? '' : 's'}.`; };
+  tick(); clearInterval(nudgeT);
+  nudgeT = setInterval(() => { left--; if (left > 0) return tick(); nudgeGo(); }, 1000);
+  $('#nudge').showModal();
+}
+async function nudgeGo() {
+  clearInterval(nudgeT);
+  $('#nudgeGo').disabled = true; $('#nudgeCount').textContent = 'Opening secure checkout…';
+  if (await startCheckout(nudgePay)) return;
+  $('#nudgeCount').textContent = 'Checkout could not be started. Please try again.'; $('#nudgeGo').disabled = false;
+}
+if ($('#nudge')) $('#nudge').addEventListener('close', () => clearInterval(nudgeT));
 /* order confirmation */
 // The row of kisses under the delivery card: as many as fit the column, spread edge to edge.
 function fillKisses() {
@@ -197,7 +254,8 @@ function showOrder(o) {
     $('#orderMeta').innerHTML = `<div><dt>Order number</dt><dd>${esc(o.ref)}</dd></div><div><dt>Placed</dt><dd>${esc(placed)}</dd></div><div><dt>${o.paid ? 'Total paid' : 'Total'}</dt><dd>${money(o.total / 100)}</dd></div>`;
     $('#orderMeta').hidden = false;
   }
-  const bought = o ? o.items.map(i => byId[i.id]).filter(Boolean).slice(0, 3) : [];
+  const got = o ? o.items.map(i => byId[i.id]).filter(Boolean) : [];
+  const bought = (got.some(p => !p.acc) ? got.filter(p => !p.acc) : got).slice(0, 3);
   const shown = bought.length ? bought : [byO[26]];
   const pics = $('#orderPics');
   pics.querySelectorAll('.arch').forEach(a => a.remove());
@@ -228,7 +286,7 @@ function showOrder(o) {
   const q = new URLSearchParams(location.search);
   const o = q.get('order');
   if (o !== 'complete' && o !== 'cancelled') return;
-  if (o === 'cancelled') { history.replaceState(null, '', location.pathname); toast('Checkout was cancelled. Your bag is unchanged 🥰'); return; }
+  if (o === 'cancelled') { history.replaceState(null, '', location.pathname); afterCancel(); return; }
   // The bag is emptied once per order, so reloading this page later does not empty a new bag.
   const sid = q.get('session_id') || '';
   let seen = ''; try { seen = localStorage.getItem('wbc-order') || ''; } catch (e) {}
