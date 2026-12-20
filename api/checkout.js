@@ -9,6 +9,8 @@ const STRIPE = 'https://api.stripe.com/v1';
 const PAY_LATER = ['affirm', 'klarna', 'afterpay_clearpay'];
 // Never offered at checkout, whatever the Stripe Dashboard has switched on.
 const NEVER = ['zip'];
+// The store's own addresses.
+const SITE_HOSTS = ['www.carlyworld.com', 'carlyworld.com', 'wigs-by-carly.vercel.app'];
 const SHIPPING_CENTS = 899;
 // Stripe's per-order ceilings for the pay-later methods, in cents. Above a ceiling the method is removed from checkout.
 const CEILINGS = { afterpay_clearpay: 400000 };
@@ -60,7 +62,9 @@ module.exports = async (req, res) => {
   const items = body && Array.isArray(body.items) ? body.items : null;
   if (!items || !items.length || items.length > 40) return send(res, 400, { error: 'invalid_items' });
 
-  const site = (process.env.SITE_URL || 'https://' + (process.env.VERCEL_PROJECT_PRODUCTION_URL || req.headers.host)).replace(/\/$/, '');
+  // Shoppers return to the address they shopped on, so their bag and confirmation page stay on one site.
+  const host = String(req.headers.host || '').toLowerCase();
+  const site = (process.env.SITE_URL || 'https://' + (SITE_HOSTS.includes(host) ? host : (process.env.VERCEL_PROJECT_PRODUCTION_URL || host))).replace(/\/$/, '');
   const p = new URLSearchParams();
   p.set('mode', 'payment');
   // Stripe replaces {CHECKOUT_SESSION_ID} itself; the confirmation page uses it to look the order up.
