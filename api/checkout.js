@@ -14,6 +14,8 @@ const SITE_HOSTS = ['www.carlyworld.com', 'carlyworld.com', 'wigs-by-carly.verce
 const SHIPPING_CENTS = 899;
 // Stripe's per-order ceilings for the pay-later methods, in cents. Above a ceiling the method is removed from checkout.
 const CEILINGS = { afterpay_clearpay: 400000 };
+const FLOORS = { affirm: 5000 };
+const NAMES = { affirm: 'Affirm', klarna: 'Klarna', afterpay_clearpay: 'Afterpay' };
 
 function send(res, status, body, cache) {
   res.statusCode = status;
@@ -60,6 +62,7 @@ module.exports = async (req, res) => {
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = null; } }
   const items = body && Array.isArray(body.items) ? body.items : null;
+  const pay = body && typeof body.pay === 'string' ? body.pay : '';
   if (!items || !items.length || items.length > 40) return send(res, 400, { error: 'invalid_items' });
 
   // Shoppers return to the address they shopped on, so their bag and confirmation page stay on one site.
@@ -104,7 +107,24 @@ module.exports = async (req, res) => {
     p.set(k + '[price_data][product_data][metadata][sku]', id);
     summary.push(id + ' x' + qty);
   }
-  NEVER.concat(Object.keys(CEILINGS).filter(m => cents > CEILINGS[m])).forEach((m, i) => p.set(`excluded_payment_method_types[${i}]`, m));
+  // How the shopper pays. Normally checkout offers every method switched on in the Stripe Dashboard. After a pay-later method
+  // turns an order down, the store sends the shopper back with `pay` set to one other pay-later method, or to 'full' for none.
+  // A short note beside the Pay button says what to do if a pay-later method does not approve the order.
+  const offered = (await payLaterMethods(key)).filter(m => cents <= (CEILINGS[m] || Infinity) && cents >= (FLOORS[m] || 0));
+  const FULL = 'by card, Apple Pay or your preferred payment method';
+  let only = '', hint = '', excluded = NEVER.concat(Object.keys(CEILINGS).filter(m => cents > CEILINGS[m]));
+  if (pay === 'full') excluded = NEVER.concat(PAY_LATER);
+  else if (offered.includes(pay)) { only = pay; hint = `If ${NAMES[pay]} can't approve your order, use the back arrow to return to Wigs By Carly and check out for the full amount ${FULL} 🤗`; }
+  else if (offered.length > 1) hint = `If ${offered.map(m => NAMES[m]).join(' or ')} can't approve your order, choose another option here, or pay the full amount ${FULL} 🤗`;
+  else if (offered.length) hint = `If ${NAMES[offered[0]]} can't approve your order, you can pay the full amount here ${FULL} 🤗`;
+  // plain leaves out the single-method restriction and the note, in case Stripe rejects either.
+  const params = plain => {
+    const q = new URLSearchParams(p);
+    if (only && !plain) q.set('payment_method_types[0]', only);
+    else excluded.forEach((m, i) => q.set(`excluded_payment_method_types[${i}]`, m));
+    if (hint && !plain) q.set('custom_text[submit][message]', hint);
+    return q;
+  };
   // Order number shown to the shopper and on the payment in the Stripe Dashboard. Letters and digits that are hard to misread.
   const ref = 'WBC-' + Array.from(crypto.randomBytes(8), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');
   p.set('client_reference_id', ref);
@@ -113,14 +133,19 @@ module.exports = async (req, res) => {
   p.set('metadata[order]', ref);
   p.set('metadata[source]', 'wigs-by-carly');
   p.set('metadata[items]', summary.join(', ').slice(0, 480));
+  if (pay === 'full' || only) p.set('metadata[pay]', only || 'full');
 
   try {
-    const out = await stripe(key, 'POST', '/checkout/sessions', p);
+    let out = await stripe(key, 'POST', '/checkout/sessions', params(false));
+    if (!out.ok && out.status === 400 && (only || hint)) {
+      console.error('Stripe checkout retried without method restriction or note:', out.data && out.data.error && out.data.error.message);
+      out = await stripe(key, 'POST', '/checkout/sessions', params(true));
+    }
     if (!out.ok || !out.data || !out.data.url) {
       console.error('Stripe checkout failed:', out.status, out.data && out.data.error && (out.data.error.code || out.data.error.type), out.data && out.data.error && out.data.error.message);
       return send(res, 502, { error: 'checkout_failed' });
     }
-    return send(res, 200, { url: out.data.url });
+    return send(res, 200, { url: out.data.url, id: out.data.id });
   } catch (e) {
     console.error('Stripe checkout error:', e && e.message);
     return send(res, 502, { error: 'checkout_failed' });

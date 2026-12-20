@@ -239,5 +239,59 @@ module.exports = {
   "p": 671.05,
   "d": "Human hair. 13x4 HD lace front, 250% density.",
   "img": "photos/p39-1.webp"
+ },
+ "acc-lace-glue": {
+  "n": "Lace Wig Glue",
+  "p": 36.68,
+  "d": "Lace wig adhesive, 60 ml (2 fl oz) bottle.",
+  "img": "photos/a-lace-glue.webp"
+ },
+ "acc-glue-remover": {
+  "n": "Lace Glue Remover",
+  "p": 31.06,
+  "d": "Remover for lace wig adhesive and tape, 30 ml (1 fl oz) bottle.",
+  "img": "photos/a-glue-remover.webp"
+ },
+ "acc-melt-band": {
+  "n": "Lace Melting Band",
+  "p": 30.33,
+  "d": "Adjustable elastic band for setting lace and edges. One band.",
+  "img": "photos/a-melt-band.webp"
+ },
+ "acc-wig-caps": {
+  "n": "Stocking Wig Caps",
+  "p": 29.81,
+  "d": "Stretch stocking wig caps in brown. Pack of two.",
+  "img": "photos/a-wig-caps.webp"
+ },
+ "acc-grip-band": {
+  "n": "Silicone Wig Grip Band",
+  "p": 30.78,
+  "d": "Non-slip silicone wig grip band in black. One band.",
+  "img": "photos/a-grip-band.webp"
+ },
+ "acc-edge-brush": {
+  "n": "Edge Brush and Comb",
+  "p": 29.96,
+  "d": "Double-sided edge brush and comb in pink. One brush.",
+  "img": "photos/a-edge-brush.webp"
+ },
+ "acc-wig-hanger": {
+  "n": "Collapsible Wig Hanger",
+  "p": 32.99,
+  "d": "Collapsible hanging wig stand, 15 inches. One hanger.",
+  "img": "photos/a-wig-hanger.webp"
+ },
+ "acc-satin-bonnet": {
+  "n": "Satin Sleep Bonnet",
+  "p": 31.08,
+  "d": "Pre-tied satin sleep bonnet in a purple paisley print. One size.",
+  "img": "photos/a-satin-bonnet.webp"
+ },
+ "acc-wide-tooth-comb": {
+  "n": "Wide-Tooth Comb",
+  "p": 30.96,
+  "d": "Wide-tooth detangling comb in black, 24 cm (9.45 in). One comb.",
+  "img": "photos/a-wide-tooth-comb.webp"
  }
 };
