@@ -120,7 +120,7 @@ module.exports = async (req, res) => {
   // plain leaves out the single-method restriction and the note, in case Stripe rejects either.
   const params = plain => {
     const q = new URLSearchParams(p);
-    if (only && !plain) q.set('payment_method_types[0]', only);
+    if (only && !plain) q.set('allowed_payment_method_types[0]', only);
     else excluded.forEach((m, i) => q.set(`excluded_payment_method_types[${i}]`, m));
     if (hint && !plain) q.set('custom_text[submit][message]', hint);
     return q;
@@ -140,7 +140,7 @@ module.exports = async (req, res) => {
     if (!out.ok && out.status === 400 && (only || hint)) {
       console.error('Stripe checkout retried without method restriction or note:', out.data && out.data.error && out.data.error.message);
       out = await stripe(key, 'POST', '/checkout/sessions', params(true));
-    }
+    } else if (out.ok && (only || pay === 'full')) console.log('Checkout session after a pay-later decline:', only || 'full');
     if (!out.ok || !out.data || !out.data.url) {
       console.error('Stripe checkout failed:', out.status, out.data && out.data.error && (out.data.error.code || out.data.error.type), out.data && out.data.error && out.data.error.message);
       return send(res, 502, { error: 'checkout_failed' });
