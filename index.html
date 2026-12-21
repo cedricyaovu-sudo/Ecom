@@ -470,7 +470,7 @@ dialog::backdrop{background:rgba(58,10,38,.62)}
 .arow{list-style:none;margin:8px 0 0;padding:2px 22px 12px;display:flex;gap:12px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding-left:22px;scrollbar-width:thin;scrollbar-color:var(--bubblegum) transparent}
 .arow:focus-visible{outline-offset:-3px}
 .acard{flex:0 0 140px;scroll-snap-align:start;display:flex;flex-direction:column;background:var(--white);border:3px solid var(--ink);border-radius:20px;padding:7px 7px 10px;box-shadow:0 4px 0 var(--ink)}
-.aph{display:block;aspect-ratio:1/.7;border-radius:12px;overflow:hidden;background:var(--milk)}
+.aph{display:block;aspect-ratio:1/.8;border-radius:12px;overflow:hidden;background:var(--milk)}
 .aph img{display:block;width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
 .acard b{display:block;font:400 15px/1.12 var(--display);letter-spacing:.2px;margin:8px 2px 0}
 .acard small{display:block;font-size:12.5px;line-height:1.3;font-weight:700;color:#6b2a4d;margin:2px 2px 8px}
@@ -487,11 +487,9 @@ dialog::backdrop{background:rgba(58,10,38,.62)}
 .line .rm{display:block;margin:6px 0 0 auto;border:0;background:none;font-size:13px;font-weight:800;color:var(--berry);text-decoration:underline;padding:2px}
 @media (max-width:360px){.line{grid-template-columns:60px minmax(0,1fr);gap:8px 10px}.line img{width:60px;height:74px}.line.acc img{height:60px}.line>div:last-child{grid-column:1/3;display:flex;justify-content:space-between;align-items:center}.line .rm{margin:0}}
 .bagempty{padding:30px 6px;font-weight:800;text-align:center}
-.bagfoot{margin-top:auto;border-top:3px solid var(--ink);background:var(--white);padding:16px 22px 16px}
-.bagfoot .bnpl{margin-top:0}
-.bagpay{flex:0 0 auto;border-top:3px solid var(--ink);background:var(--white);padding:12px 22px max(14px,env(safe-area-inset-bottom))}
+.bagfoot{margin-top:auto;border-top:3px solid var(--ink);background:var(--white);padding:16px 22px 22px}
 .ship{display:flex;justify-content:space-between;gap:12px;margin:0 0 6px;font-weight:800;font-size:15px}
-.tot{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-weight:900;margin:10px 0 10px}
+.tot{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-weight:900;margin:10px 0 14px}
 .totv{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;gap:4px 13px;min-width:0}
 .tot .price{font-size:30px}
 .tot .full.struck,.per .price{font-size:21px}
@@ -508,12 +506,25 @@ dialog::backdrop{background:rgba(58,10,38,.62)}
 .nudge .btn{width:100%;justify-content:center;margin-top:16px}
 .nudge .btn:disabled{opacity:.6}
 .nudge .later{display:block;margin:14px auto 0;border:0;background:none;font-weight:800;font-size:14px;color:var(--berry);text-decoration:underline;padding:4px 8px}
-.bagpay .btn{width:100%;justify-content:center}
-.bagpay .note{margin:12px 0 0;font-size:14px;font-weight:700;background:var(--butter);border:2.5px solid var(--ink);border-radius:14px;padding:9px 12px}
+.bagfoot .btn{width:100%;justify-content:center}
+.bagfoot .note{margin:12px 0 0;font-size:14px;font-weight:700;background:var(--butter);border:2.5px solid var(--ink);border-radius:14px;padding:9px 12px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,90px);background:var(--ink);color:var(--white);font-weight:800;padding:12px 20px;border-radius:999px;z-index:60;transition:transform .25s;box-shadow:0 5px 0 var(--hot);max-width:calc(100% - 32px);text-align:center}
 .toast.on{transform:translate(-50%,0)}
 .toast[data-go]{cursor:pointer}
 .bnpl{margin:12px 0 0;font-size:13.5px;line-height:1.45;font-weight:700;color:#6b2a4d}
+/* Shorter screens: tighter spacing, so one bag item, the accessories and the Check out button fit without scrolling. */
+@media (max-height:780px){
+#bag h2{padding:14px 70px 8px 22px}
+.lines{padding-bottom:4px}
+.plus{font-size:36px}
+.arow{margin-top:4px;padding-bottom:10px}
+.addons{padding-bottom:4px}
+.aph{aspect-ratio:1/.64}
+.acard small{margin-bottom:6px}
+.bagfoot{padding-top:12px}
+.bagfoot .ship{margin-bottom:3px}
+.bagfoot .tot{margin:6px 0 10px}
+}
 </style>
 <dialog id="pv" aria-labelledby="pvName">
   <button class="x" type="button" data-close aria-label="Close"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M3 3l12 12M15 3L3 15"/></svg></button>
@@ -533,12 +544,10 @@ dialog::backdrop{background:rgba(58,10,38,.62)}
     <p class="ship"><span>Subtotal</span><span id="subtotal">$0.00</span></p>
     <p class="ship"><span>Standard shipping, 7 to 10 days</span><span>$8.99</span></p>
     <div class="tot"><span>Total</span><span class="totv"><span class="price full" id="total">$0.00</span><span class="per" id="per" hidden><span class="sr">or </span><span class="price" id="perAmt">$0.00</span><span class="unit">/ 2 weeks</span></span><small class="pn" id="perNote" hidden>4 payments</small></span></div>
-    <p class="bnpl" hidden></p>
-  </div>
-  </div>
-  <div class="bagpay">
     <button class="btn" type="button" id="checkout">Check out</button>
     <p class="note" id="coNote" hidden>Checkout is not yet available. Your bag is saved on this device.</p>
+    <p class="bnpl" hidden></p>
+  </div>
   </div>
 </dialog>
 <dialog id="nudge" class="nudge" aria-labelledby="nudgeTitle">
