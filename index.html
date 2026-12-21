@@ -460,8 +460,8 @@ dialog::backdrop{background:rgba(58,10,38,.62)}
 #bag{margin:0 0 0 auto;height:100%;max-height:100%;width:min(440px,100%);background:var(--milk);border-left:3px solid var(--ink);display:none;flex-direction:column}
 #bag[open]{display:flex}
 #bag h2{font-size:38px;color:var(--berry);padding:22px 70px 12px 22px}
-.bagscroll{flex:1;min-height:0;overflow:auto}
-@media (max-height:640px){#bag[open]{display:block;overflow:auto}.bagscroll{overflow:visible}}
+.bagscroll{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;display:flex;flex-direction:column}
+.bagscroll>*{flex:0 0 auto}
 .lines{padding:4px 22px 10px;display:grid;gap:12px;align-content:start}
 .line.acc img{height:74px;object-position:50% 50%;mix-blend-mode:multiply}
 .addons{padding:2px 0 16px}
@@ -487,17 +487,17 @@ dialog::backdrop{background:rgba(58,10,38,.62)}
 .line .rm{display:block;margin:6px 0 0 auto;border:0;background:none;font-size:13px;font-weight:800;color:var(--berry);text-decoration:underline;padding:2px}
 @media (max-width:360px){.line{grid-template-columns:60px minmax(0,1fr);gap:8px 10px}.line img{width:60px;height:74px}.line.acc img{height:60px}.line>div:last-child{grid-column:1/3;display:flex;justify-content:space-between;align-items:center}.line .rm{margin:0}}
 .bagempty{padding:30px 6px;font-weight:800;text-align:center}
-.bagfoot{border-top:3px solid var(--ink);background:var(--white);padding:16px 22px 22px}
+.bagfoot{margin-top:auto;border-top:3px solid var(--ink);background:var(--white);padding:16px 22px 22px}
 .ship{display:flex;justify-content:space-between;gap:12px;margin:0 0 6px;font-weight:800;font-size:15px}
-.tot{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;font-weight:900;margin:10px 0 14px}
-.tot>span:first-child{padding-top:7px}
+.tot{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-weight:900;margin:10px 0 14px}
 .totv{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;gap:4px 13px;min-width:0}
 .tot .price{font-size:30px}
-.tot .full.struck{position:relative;font-size:21px;padding:0 2px}
-.tot .full.struck::after{content:"";position:absolute;inset:-3px -2px;pointer-events:none;background:linear-gradient(to bottom right,transparent calc(50% - 1.6px),var(--ink) calc(50% - 1.6px),var(--ink) calc(50% + 1.6px),transparent calc(50% + 1.6px))}
+.tot .full.struck,.per .price{font-size:21px}
+.tot .full.struck{position:relative}
+.tot .full.struck::after{content:"";position:absolute;inset:-2px 3px;pointer-events:none;background:linear-gradient(to bottom right,transparent calc(50% - 1.6px),var(--ink) calc(50% - 1.6px),var(--ink) calc(50% + 1.6px),transparent calc(50% + 1.6px))}
 .per{display:inline-flex;align-items:baseline;gap:6px;white-space:nowrap}
 .per[hidden],.pn[hidden]{display:none}
-.per .unit{font:400 16px/1 var(--display);color:var(--berry);letter-spacing:.3px}
+.per .unit{font:400 15px/1 var(--display);color:var(--berry);letter-spacing:.3px}
 .pn{flex-basis:100%;text-align:right;font-size:13px;font-weight:800;color:#6b2a4d}
 .nudge{width:min(430px,calc(100% - 32px));background:var(--milk);border:3px solid var(--ink);border-radius:28px;box-shadow:0 8px 0 var(--ink);padding:30px 26px 22px;text-align:center}
 .nudge h2{font-size:30px;line-height:1.08;color:var(--berry)}
@@ -527,7 +527,6 @@ dialog::backdrop{background:rgba(58,10,38,.62)}
       <h3 class="sr" id="addonsT">Add wig accessories</h3>
       <ul class="arow" id="arow" tabindex="0" aria-labelledby="addonsT"></ul>
     </section>
-  </div>
   <div class="bagfoot">
     <p class="ship"><span>Subtotal</span><span id="subtotal">$0.00</span></p>
     <p class="ship"><span>Standard shipping, 7 to 10 days</span><span>$8.99</span></p>
@@ -535,6 +534,7 @@ dialog::backdrop{background:rgba(58,10,38,.62)}
     <button class="btn" type="button" id="checkout">Check out</button>
     <p class="note" id="coNote" hidden>Checkout is not yet available. Your bag is saved on this device.</p>
     <p class="bnpl" hidden></p>
+  </div>
   </div>
 </dialog>
 <dialog id="nudge" class="nudge" aria-labelledby="nudgeTitle">
