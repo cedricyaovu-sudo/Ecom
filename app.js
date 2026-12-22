@@ -53,8 +53,13 @@ function renderGrid() {
     </article>`).join('') : `<div class="empty">No wigs match the selected filters.<br><button class="btn ghost" type="button" id="clearF">Clear filters</button></div>`;
 }
 
+// Sends a funnel event to the Whop pixel. A blocked or missing pixel never affects the store.
+function px(ev, value) { try { if (window.whop && typeof whop.track === 'function') whop.track(ev, { value: Math.round(value * 100) / 100, currency: 'USD' }); } catch (e) {} }
+const pxSeen = new Set();
 function openProduct(id, push = true) {
   const p = byId[id]; if (!p || p.acc) return;
+  // One product view per wig per page load, so going back and forward does not count it again.
+  if (!pxSeen.has(id)) { pxSeen.add(id); px('view_content', p.p); }
   let q = 1;
   const specs = [['Hair', p.hair], ['Texture', p.tex], ['Color', p.col], ['Lace and cap', p.lace.replace(/\.$/, '')], p.den ? ['Density', p.den + '%'] : null, p.len.length ? ['Length' + (p.len.length > 1 ? 's' : ''), p.len.map(l => l + ' in').join(', ')] : null, ['Details', p.det]].filter(Boolean);
   $('#pvBody').innerHTML = `
@@ -145,6 +150,7 @@ async function startCheckout(pay) {
   const btn = $('#checkout'), note = $('#coNote');
   const items = Object.keys(bag).map(id => ({ id, qty: bag[id] }));
   if (!items.length) return false;
+  if (!pay) px('initiate_checkout', bagTotal());
   btn.disabled = true; btn.textContent = 'Opening secure checkout…'; note.hidden = true;
   try {
     const r = await fetch('api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pay ? { items, pay } : { items }) });
@@ -159,7 +165,7 @@ async function startCheckout(pay) {
 let toastT;
 // opensBag marks the popup as a link to the bag; only the "Added to bag" popup uses it.
 function toast(msg, opensBag) { const t = $('#toast'); t.textContent = msg; t.toggleAttribute('data-go', !!opensBag); t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
-function addToBag(id, q = 1) { bag[id] = Math.min(9, (bag[id] || 0) + q); saveBag(); renderBag(); toast('Added to bag', true); }
+function addToBag(id, q = 1) { const had = bag[id] || 0; bag[id] = Math.min(9, had + q); saveBag(); renderBag(); toast('Added to bag', true); if (bag[id] > had) px('add_to_cart', byId[id].p * (bag[id] - had)); }
 
 $('#arches').insertAdjacentHTML('afterbegin', [[26, 'Brown body wave'], [38, 'Ginger body wave'], [36, 'Layered pixie']].map(([o, t]) => { const p = byO[o]; return `<button class="arch" type="button" data-open="${p.id}" aria-label="${esc(p.n)}, ${money(p.p)}. View details"><span class="ph"><img src="${p.im[0]}" alt="${esc(p.n)}" width="820" height="820"></span><span class="tagl">${t}</span></button>`; }).join(''));
 $('#texrow').innerHTML = [['Straight', 0], ['Body wave', 1], ['Deep wave', 16], ['Curly', 18], ['Kinky straight', 15]].map(([t, o]) => `<button class="texbtn" type="button" data-tex="${t}"><span class="ring"><img src="${byO[o].im[0]}" alt="" loading="lazy"></span>${t}</button>`).join('');
@@ -173,7 +179,7 @@ document.addEventListener('click', e => {
   const chip = t.closest('.chip'); if (chip) { state[chip.dataset.k] = chip.dataset.v; syncChips(); renderGrid(); return; }
   const tx = t.closest('[data-tex]'); if (tx) { state.st = 'All'; state.col = 'All'; state.tex = tx.dataset.tex; syncChips(); renderGrid(); $('#shop').scrollIntoView(); return; }
   if (t.closest('#clearF')) { state.st = state.tex = state.col = 'All'; syncChips(); renderGrid(); return; }
-  const acc = t.closest('[data-acc]'); if (acc) { const id = acc.dataset.acc; bag[id] = Math.min(9, (bag[id] || 0) + 1); saveBag(); renderBag(); return; }
+  const acc = t.closest('[data-acc]'); if (acc) { const id = acc.dataset.acc, had = bag[id] || 0; bag[id] = Math.min(9, had + 1); saveBag(); renderBag(); if (bag[id] > had) px('add_to_cart', byId[id].p); return; }
   const add = t.closest('[data-add]'); if (add) { addToBag(add.dataset.add); return; }
   const op = t.closest('[data-open]'); if (op) { openProduct(op.dataset.open); return; }
   if (t.closest('#bagOpen')) { renderBag(); $('#bag').showModal(); return; }
