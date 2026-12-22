@@ -202,7 +202,7 @@ const NUDGE_SECONDS = 8;
 let nudgeT, nudgePay = '';
 function triedMethods() { try { const t = JSON.parse(sessionStorage.getItem('wbc-tried') || '[]'); return Array.isArray(t) ? t.filter(m => PAY_LATER[m]) : []; } catch (e) { return []; } }
 async function afterCancel() {
-  const plain = () => toast('Checkout was cancelled. Your bag is unchanged 🥰');
+  const plain = () => toast('Checkout was cancelled. Your bag is unchanged 🥰', true);
   let sid = ''; try { sid = localStorage.getItem('wbc-co') || ''; localStorage.removeItem('wbc-co'); } catch (e) {}
   if (!sid || !Object.keys(bag).length || !$('#nudge')) return plain();
   let d = null;
