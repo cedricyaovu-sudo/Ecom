@@ -260,10 +260,10 @@ function showOrder(o) {
     $('#orderMeta').innerHTML = `<div><dt>Order number</dt><dd>${esc(o.ref)}</dd></div><div><dt>Placed</dt><dd>${esc(placed)}</dd></div><div><dt>${o.paid ? 'Total paid' : 'Total'}</dt><dd>${money(o.total / 100)}</dd></div>`;
     $('#orderMeta').hidden = false;
   }
-  // Reports a paid live order to the Whop pixel once. Whop counts each order number once, so a reload does not count twice.
+  // Reports a paid live order to the Whop pixel once, with the email the shopper gave at checkout so Whop can match the sale. Whop counts each order number once, so a reload does not count twice.
   if (o && o.paid && o.live && o.total > 0 && o.ref && window.whop && typeof whop.track === 'function') {
     let sent = ''; try { sent = localStorage.getItem('wbc-px') || ''; } catch (e) {}
-    if (sent !== o.ref) { try { whop.track('purchase', { value: o.total / 100, currency: 'USD', event_id: o.ref }); localStorage.setItem('wbc-px', o.ref); } catch (e) {} }
+    if (sent !== o.ref) { try { whop.track('purchase', Object.assign({ value: o.total / 100, currency: 'USD', event_id: o.ref }, o.email ? { email: o.email } : {})); localStorage.setItem('wbc-px', o.ref); } catch (e) {} }
   }
   const got = o ? o.items.map(i => byId[i.id]).filter(Boolean) : [];
   const bought = (got.some(p => !p.acc) ? got.filter(p => !p.acc) : got).slice(0, 3);
