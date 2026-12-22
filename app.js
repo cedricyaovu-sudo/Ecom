@@ -254,6 +254,11 @@ function showOrder(o) {
     $('#orderMeta').innerHTML = `<div><dt>Order number</dt><dd>${esc(o.ref)}</dd></div><div><dt>Placed</dt><dd>${esc(placed)}</dd></div><div><dt>${o.paid ? 'Total paid' : 'Total'}</dt><dd>${money(o.total / 100)}</dd></div>`;
     $('#orderMeta').hidden = false;
   }
+  // Reports a paid live order to the Whop pixel once. Whop counts each order number once, so a reload does not count twice.
+  if (o && o.paid && o.live && o.total > 0 && o.ref && window.whop && typeof whop.track === 'function') {
+    let sent = ''; try { sent = localStorage.getItem('wbc-px') || ''; } catch (e) {}
+    if (sent !== o.ref) { try { whop.track('purchase', { value: o.total / 100, currency: 'USD', event_id: o.ref }); localStorage.setItem('wbc-px', o.ref); } catch (e) {} }
+  }
   const got = o ? o.items.map(i => byId[i.id]).filter(Boolean) : [];
   const bought = (got.some(p => !p.acc) ? got.filter(p => !p.acc) : got).slice(0, 3);
   const shown = bought.length ? bought : [byO[26]];
@@ -288,7 +293,9 @@ function showOrder(o) {
   if (o !== 'complete' && o !== 'cancelled') return;
   if (o === 'cancelled') { history.replaceState(null, '', location.pathname); afterCancel(); return; }
   // The bag is emptied once per order, so reloading this page later does not empty a new bag.
-  const sid = q.get('session_id') || '';
+  // The page head moves the session ID out of the address into this tab's storage, so it is not shared with the analytics pixel.
+  let sid = q.get('session_id') || '';
+  if (!sid) { try { sid = sessionStorage.getItem('wbc-sid') || ''; } catch (e) {} }
   let seen = ''; try { seen = localStorage.getItem('wbc-order') || ''; } catch (e) {}
   if (!sid || seen !== sid) { bag = {}; saveBag(); renderBag(); try { localStorage.setItem('wbc-order', sid); } catch (e) {} }
   if (!$('#order')) { history.replaceState(null, '', location.pathname); toast('Thank you. Your order has been received.'); return; }
