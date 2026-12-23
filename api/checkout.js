@@ -67,10 +67,21 @@ async function accountCountry(key) {
   return homeCountry;
 }
 
+// Where the shopper is browsing from. Vercel adds this header to every request; it is empty when unknown.
+const shopperCountry = req => (/^[A-Za-z]{2}$/.test(String(req.headers['x-vercel-ip-country'] || '')) ? String(req.headers['x-vercel-ip-country']).toUpperCase() : '');
+
 module.exports = async (req, res) => {
   const key = process.env.STRIPE_SECRET_KEY;
   const configured = Boolean(key);
 
+  // GET ?region=1 tells the store whether pay-later methods can serve this visitor, so it can hide every pay-in-4 mention
+  // from visitors in other countries. Answered per visitor, so it is never stored by the CDN. Unknown means yes.
+  if (req.method === 'GET' && /[?&]region(=|&|$)/.test(req.url || '')) {
+    const here = shopperCountry(req);
+    let payLater = true;
+    if (configured && here) { const home = await accountCountry(key); if (home && SAME_COUNTRY_ONLY.includes(home) && here !== home) payLater = false; }
+    return send(res, 200, { payLater }, 'private, max-age=600');
+  }
   if (req.method === 'GET') {
     if (!configured) return send(res, 200, { configured, bnpl: [], shipping: SHIPPING_CENTS / 100 });
     return send(res, 200, { configured, bnpl: await payLaterMethods(key), shipping: SHIPPING_CENTS / 100 }, 'public, s-maxage=300, stale-while-revalidate=600');
@@ -133,7 +144,7 @@ module.exports = async (req, res) => {
   const offered = enabled.filter(m => cents <= (CEILINGS[m] || Infinity) && cents >= (FLOORS[m] || 0));
   // Where the shopper is browsing from (Vercel adds this header) against where the Stripe account is. A shopper in another
   // country is told that the pay-later methods do not serve their country, instead of the note about approvals.
-  const here = /^[A-Za-z]{2}$/.test(String(req.headers['x-vercel-ip-country'] || '')) ? String(req.headers['x-vercel-ip-country']).toUpperCase() : '';
+  const here = shopperCountry(req);
   const home = enabled.length && here ? await accountCountry(key) : '';
   const abroad = Boolean(home && here !== home && SAME_COUNTRY_ONLY.includes(home) && regionName(here) && regionName(home));
   const list = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0];
