@@ -144,7 +144,12 @@ function showBnpl() { showTotal(); const t = Object.keys(bag).length ? bnplText(
   // "Pay in 4" on the cards appears only when checkout offers a pay-later method for that total.
   document.querySelectorAll('.p4').forEach(e => e.classList.toggle('ok', !!bnplText(+e.dataset.total)));
   document.body.classList.toggle('p4on', shop.bnpl.length > 0); }
-const shopReady = fetch('api/checkout').then(r => r.ok ? r.json() : null).then(d => { if (d) { shop = { configured: !!d.configured, bnpl: Array.isArray(d.bnpl) ? d.bnpl : [] }; showBnpl(); } }).catch(() => {});
+// Klarna, Afterpay and Affirm only serve shoppers in the store's own country. The second request asks whether this visitor is one
+// of them; if not, the pay-later list stays empty, which hides every pay-in-4 mention on the page. If the answer is missing, they show.
+const shopReady = Promise.all([
+  fetch('api/checkout').then(r => r.ok ? r.json() : null).catch(() => null),
+  fetch('api/checkout?region=1').then(r => r.ok ? r.json() : null).catch(() => null),
+]).then(([d, w]) => { if (d) { shop = { configured: !!d.configured, bnpl: Array.isArray(d.bnpl) && !(w && w.payLater === false) ? d.bnpl : [] }; showBnpl(); } }).catch(() => {});
 // pay is set only after a pay-later method turned the order down: the next pay-later method to offer, or 'full' for none.
 async function startCheckout(pay) {
   const btn = $('#checkout'), note = $('#coNote');
