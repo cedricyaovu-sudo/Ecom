@@ -2,7 +2,7 @@
 // Whether payments are real depends only on the key: a test key makes test sessions, a live key makes live ones.
 // Use an account-level key. Stripe rejects an organization-level key here unless a Stripe-Context header is sent.
 // Settings (Vercel environment variables): STRIPE_SECRET_KEY (required); optional SITE_URL, STRIPE_BNPL,
-// STRIPE_SHIP_COUNTRIES, STRIPE_TAX=on, STRIPE_API_VERSION. A change to any of them needs a new deployment.
+// STRIPE_SHIP_COUNTRIES, STRIPE_HOME_COUNTRY, STRIPE_TAX=on, STRIPE_API_VERSION. A change to any of them needs a new deployment.
 const crypto = require('crypto');
 const CATALOG = require('./_catalog.js');
 const STRIPE = 'https://api.stripe.com/v1';
@@ -16,6 +16,12 @@ const SHIPPING_CENTS = 899;
 const CEILINGS = { afterpay_clearpay: 400000 };
 const FLOORS = { affirm: 5000 };
 const NAMES = { affirm: 'Affirm', klarna: 'Klarna', afterpay_clearpay: 'Afterpay' };
+// Countries checkout accepts shipping addresses from. STRIPE_SHIP_COUNTRIES replaces the list.
+const SHIP_COUNTRIES = 'US,CA,GB,AU';
+// For a Stripe account in one of these countries, the pay-later methods only serve shoppers in that same country.
+const SAME_COUNTRY_ONLY = ['US', 'CA', 'AU', 'NZ'];
+// 'Australia', 'the United States'. Empty for a code that is not a real country.
+const regionName = c => { try { const n = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' }).of(c); return n && n !== 'Unknown Region' ? (['US', 'GB', 'NL', 'PH', 'AE'].includes(c) ? 'the ' : '') + n : ''; } catch (e) { return ''; } };
 
 function send(res, status, body, cache) {
   res.statusCode = status;
@@ -48,6 +54,19 @@ async function payLaterMethods(key) {
   } catch (e) { return []; }
 }
 
+// The country of the Stripe account, asked once and remembered while the function stays warm. STRIPE_HOME_COUNTRY overrides it.
+let homeCountry = '';
+async function accountCountry(key) {
+  if (process.env.STRIPE_HOME_COUNTRY) return process.env.STRIPE_HOME_COUNTRY.trim().toUpperCase();
+  if (homeCountry) return homeCountry;
+  try {
+    const out = await stripe(key, 'GET', '/account');
+    if (out.ok && out.data && /^[A-Za-z]{2}$/.test(out.data.country || '')) { homeCountry = out.data.country.toUpperCase(); console.log('Stripe account country:', homeCountry); }
+    else console.error('Stripe account country not available:', out.status);
+  } catch (e) {}
+  return homeCountry;
+}
+
 module.exports = async (req, res) => {
   const key = process.env.STRIPE_SECRET_KEY;
   const configured = Boolean(key);
@@ -74,7 +93,7 @@ module.exports = async (req, res) => {
   p.set('success_url', site + '/?order=complete&session_id={CHECKOUT_SESSION_ID}');
   p.set('cancel_url', site + '/?order=cancelled');
   p.set('phone_number_collection[enabled]', 'true');
-  (process.env.STRIPE_SHIP_COUNTRIES || 'US').split(',').map(s => s.trim().toUpperCase()).filter(Boolean)
+  (process.env.STRIPE_SHIP_COUNTRIES || SHIP_COUNTRIES).split(',').map(s => s.trim().toUpperCase()).filter(Boolean)
     .forEach((c, i) => p.set(`shipping_address_collection[allowed_countries][${i}]`, c));
 
   p.set('shipping_options[0][shipping_rate_data][type]', 'fixed_amount');
@@ -110,11 +129,19 @@ module.exports = async (req, res) => {
   // How the shopper pays. Normally checkout offers every method switched on in the Stripe Dashboard. After a pay-later method
   // turns an order down, the store sends the shopper back with `pay` set to one other pay-later method, or to 'full' for none.
   // A short note beside the Pay button says what to do if a pay-later method does not approve the order.
-  const offered = (await payLaterMethods(key)).filter(m => cents <= (CEILINGS[m] || Infinity) && cents >= (FLOORS[m] || 0));
+  const enabled = await payLaterMethods(key);
+  const offered = enabled.filter(m => cents <= (CEILINGS[m] || Infinity) && cents >= (FLOORS[m] || 0));
+  // Where the shopper is browsing from (Vercel adds this header) against where the Stripe account is. A shopper in another
+  // country is told that the pay-later methods do not serve their country, instead of the note about approvals.
+  const here = /^[A-Za-z]{2}$/.test(String(req.headers['x-vercel-ip-country'] || '')) ? String(req.headers['x-vercel-ip-country']).toUpperCase() : '';
+  const home = enabled.length && here ? await accountCountry(key) : '';
+  const abroad = Boolean(home && here !== home && SAME_COUNTRY_ONLY.includes(home) && regionName(here) && regionName(home));
+  const list = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0];
   const FULL = 'by card, Apple Pay or your preferred payment method';
   let only = '', hint = '', excluded = NEVER.concat(Object.keys(CEILINGS).filter(m => cents > CEILINGS[m]));
   if (pay === 'full') excluded = NEVER.concat(PAY_LATER);
   else if (offered.includes(pay)) { only = pay; hint = `If ${NAMES[pay]} can't approve your order, use the back arrow to return to Wigs By Carly and check out for the full amount ${FULL} 🤗`; }
+  else if (abroad) hint = `${list(enabled.map(m => NAMES[m]))} ${enabled.length > 1 ? 'are' : 'is'} not available in ${regionName(here)}. ${enabled.length > 1 ? 'They only work' : 'It only works'} for orders shipped within ${regionName(home)}. You can pay the full amount here ${FULL} 🤗`;
   else if (offered.length > 1) hint = `If ${offered.map(m => NAMES[m]).join(' or ')} can't approve your order, choose another option here, or pay the full amount ${FULL} 🤗`;
   else if (offered.length) hint = `If ${NAMES[offered[0]]} can't approve your order, you can pay the full amount here ${FULL} 🤗`;
   // plain leaves out the single-method restriction and the note, in case Stripe rejects either.
@@ -134,6 +161,7 @@ module.exports = async (req, res) => {
   p.set('metadata[source]', 'wigs-by-carly');
   p.set('metadata[items]', summary.join(', ').slice(0, 480));
   if (pay === 'full' || only) p.set('metadata[pay]', only || 'full');
+  if (abroad) p.set('metadata[shopper_country]', here);
 
   try {
     let out = await stripe(key, 'POST', '/checkout/sessions', params(false));
